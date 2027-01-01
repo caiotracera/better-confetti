@@ -16,7 +16,6 @@
   "keywords": [
     "confetti",
     "canvas",
-    "react",
     "typescript",
     "particles",
     "animation"
@@ -28,15 +27,7 @@
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
-      "import": "./dist/index.js"
-    }
-  },
-  "peerDependencies": {
-    "react": ">=18.0.0"
-  },
-  "peerDependenciesMeta": {
-    "react": {
-      "optional": true
+      "default": "./dist/index.js"
     }
   },
   "scripts": {
