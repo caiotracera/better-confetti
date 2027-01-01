@@ -145,6 +145,7 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.pointerEvents = 'none';
   canvas.style.position = container === undefined ? 'fixed' : 'absolute';
+  canvas.style.zIndex = config.zIndex === undefined ? '' : String(config.zIndex);
   canvas.style.top = '0';
   canvas.style.left = '0';
   canvas.style.width = '100%';
