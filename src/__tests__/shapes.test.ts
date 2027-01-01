@@ -322,6 +322,35 @@ describe('shapes', () => {
     spawn({ shapes: [{ image: source }] });
     step(16);
     expect(main().drawImage).toHaveBeenCalledTimes(1);
+
+    contexts = [];
+    const bitmap = { width: 20, height: 10, [Symbol.toStringTag]: 'ImageBitmap' };
+    spawn({ shapes: [{ image: bitmap as never }] });
+    step(16);
+    expect(main().drawImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps following the pixel ratio when drawShape throws during a change', () => {
+    const queries: string[] = [];
+    let change = (): void => {};
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      addEventListener: (_type: string, listener: () => void) => {
+        if (query.includes('dppx')) {
+          queries.push(query);
+          change = listener;
+        }
+      },
+      removeEventListener: () => {},
+    }));
+    spawn({
+      drawShape: () => {
+        throw new Error('boom');
+      },
+    });
+    Object.defineProperty(window, 'devicePixelRatio', { value: 2, configurable: true });
+    expect(() => change()).toThrow('boom');
+    expect(queries).toEqual(['(resolution: 1dppx)', '(resolution: 2dppx)']);
   });
 
   it('keeps wide text alive until it is fully outside', () => {
