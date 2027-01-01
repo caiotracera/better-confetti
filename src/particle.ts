@@ -53,15 +53,11 @@ export function isParticleOutOfBounds(
  */
 export function isParticleAlive(
   particle: Readonly<Particle>,
-  bounds?: Readonly<SimulationBounds>,
+  bounds: Readonly<SimulationBounds>,
 ): boolean {
   if (particle.age >= particle.lifetime) {
     return false;
   }
 
-  if (bounds !== undefined && isParticleOutOfBounds(particle, bounds)) {
-    return false;
-  }
-
-  return true;
+  return !isParticleOutOfBounds(particle, bounds);
 }

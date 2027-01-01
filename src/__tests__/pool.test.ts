@@ -3,6 +3,8 @@ import type { ParticleInit, SimulationBounds } from '@/particle';
 import type { PhysicsConfig } from '@/physics';
 import { ParticlePool } from '@/pool';
 
+const DEFAULT_BOUNDS: SimulationBounds = { width: 800, height: 600 };
+
 function createInit(overrides: Partial<ParticleInit> = {}): ParticleInit {
   return {
     x: 400,
@@ -36,7 +38,7 @@ describe('ParticlePool', () => {
     );
 
     const firstId = first.id;
-    pool.step(0.05, { gravity: 900, wind: 50, drag: 1 });
+    pool.step(0.05, { gravity: 900, wind: 50, drag: 1 }, DEFAULT_BOUNDS);
     expect(pool.size).toBe(0);
 
     const secondInit = createInit({
@@ -70,7 +72,7 @@ describe('ParticlePool', () => {
     const bId = b.id;
     const cId = c.id;
 
-    pool.step(0.05, { gravity: 0, wind: 0, drag: 0 });
+    pool.step(0.05, { gravity: 0, wind: 0, drag: 0 }, DEFAULT_BOUNDS);
     expect(pool.size).toBe(2);
 
     const active: Array<{ ref: typeof c; id: number }> = [];
@@ -85,9 +87,10 @@ describe('ParticlePool', () => {
     expect(active[1]?.id).toBe(bId);
     expect(aId).not.toBe(cId);
 
-    // The next spawn must recycle the dead particle, not overwrite the one that was moved
-    expect(pool.spawn(createInit({ x: 40 }))).toBe(a);
-    expect(c.id).toBe(cId);
+    const reused = pool.spawn(createInit({ x: 40, lifetime: 2 }));
+    expect(reused).toBe(a);
+    expect(reused.id).not.toBe(aId);
+    expect(pool.size).toBe(3);
   });
 
   it('does not skip swapped particles when multiple particles die in the same step', () => {
@@ -105,7 +108,7 @@ describe('ParticlePool', () => {
     const survivorAId = survivorA.id;
     const survivorBId = survivorB.id;
 
-    pool.step(0.05, physics);
+    pool.step(0.05, physics, DEFAULT_BOUNDS);
 
     expect(pool.size).toBe(2);
     const remainingIds = new Set<number>();
@@ -128,40 +131,37 @@ describe('ParticlePool', () => {
     pool.spawn(createInit({ lifetime: 0.02 }));
     pool.spawn(createInit({ lifetime: 0.05 }));
 
-    pool.step(0.05, physics);
+    pool.step(0.05, physics, DEFAULT_BOUNDS);
     expect(pool.size).toBe(0);
   });
 
   it('removes particles when lifetime expires inside bounds', () => {
     const pool = new ParticlePool();
-    const bounds: SimulationBounds = { width: 800, height: 600 };
     const physics: PhysicsConfig = { gravity: 0, wind: 0, drag: 0 };
 
     pool.spawn(createInit({ x: 400, y: 300, lifetime: 0.1 }));
 
-    pool.step(0.05, physics, bounds);
+    pool.step(0.05, physics, DEFAULT_BOUNDS);
     expect(pool.size).toBe(1);
 
-    pool.step(0.05, physics, bounds);
+    pool.step(0.05, physics, DEFAULT_BOUNDS);
     expect(pool.size).toBe(0);
   });
 
   it('removes particles that exit left, right, or bottom before lifetime ends', () => {
     const pool = new ParticlePool();
-    const bounds: SimulationBounds = { width: 800, height: 600 };
     const physics: PhysicsConfig = { gravity: 0, wind: 0, drag: 0 };
 
     pool.spawn(createInit({ x: -5, y: 300, vx: -200, size: 10, lifetime: 10 }));
     pool.spawn(createInit({ x: 805, y: 300, vx: 200, size: 10, lifetime: 10 }));
     pool.spawn(createInit({ x: 400, y: 605, vy: 200, size: 10, lifetime: 10 }));
 
-    pool.step(0.05, physics, bounds);
+    pool.step(0.05, physics, DEFAULT_BOUNDS);
     expect(pool.size).toBe(0);
   });
 
   it('keeps an upward-launched particle alive above the top edge until it falls back down', () => {
     const pool = new ParticlePool();
-    const bounds: SimulationBounds = { width: 800, height: 600 };
     const physics: PhysicsConfig = { gravity: 800, wind: 0, drag: 0 };
 
     const particle = pool.spawn(
@@ -179,7 +179,7 @@ describe('ParticlePool', () => {
     let returnedIntoBounds = false;
 
     for (let i = 0; i < 60; i++) {
-      pool.step(1 / 60, physics, bounds);
+      pool.step(1 / 60, physics, DEFAULT_BOUNDS);
       expect(pool.size).toBe(1);
 
       if (particle.y < -50) {

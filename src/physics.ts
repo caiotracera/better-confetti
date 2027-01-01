@@ -35,11 +35,10 @@ export function clampDeltaTime(dt: number): number {
 
 /**
  * Precomputes exact analytical integration coefficients for a step of duration `dt`
- * under constant acceleration and linear drag (`dv/dt = a - k*v`, `dp/dt = v`).
+ * under constant acceleration and non-negative linear drag (`dv/dt = a - k*v`, `dp/dt = v`).
  */
 export function computeStepCoefficients(dt: number, drag: number): StepCoefficients {
-  const k = Number.isFinite(drag) && drag > 0 ? drag : 0;
-  const u = k * dt;
+  const u = drag * dt;
 
   if (u === 0) {
     return {
