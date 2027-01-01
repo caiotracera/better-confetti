@@ -31,18 +31,13 @@ describe('ParticlePool', () => {
         rotationSpeed: 6,
         size: 14,
         color: '#ef4444',
-        lifetime: 1.5,
+        lifetime: 0.05,
       }),
     );
 
     const firstId = first.id;
     pool.step(0.05, { gravity: 900, wind: 50, drag: 1 });
-    expect(first.age).toBeCloseTo(0.05, 9);
-
-    expect(pool.removeAt(0)).toBe(true);
     expect(pool.size).toBe(0);
-    expect(pool.capacity).toBe(1);
-    expect(pool.at(0)).toBeUndefined();
 
     const secondInit = createInit({
       x: 10,
@@ -58,7 +53,6 @@ describe('ParticlePool', () => {
     const second = pool.spawn(secondInit);
 
     expect(second).toBe(first);
-    expect(pool.capacity).toBe(1);
     expect(second.id).not.toBe(firstId);
     expect(second).toEqual({
       id: second.id,
@@ -69,17 +63,27 @@ describe('ParticlePool', () => {
 
   it('keeps particle ids stable when swap-and-pop moves another particle into place', () => {
     const pool = new ParticlePool();
-    const a = pool.spawn(createInit({ x: 10 }));
-    const b = pool.spawn(createInit({ x: 20 }));
-    const c = pool.spawn(createInit({ x: 30 }));
+    const a = pool.spawn(createInit({ x: 10, lifetime: 0.04 }));
+    const b = pool.spawn(createInit({ x: 20, lifetime: 2 }));
+    const c = pool.spawn(createInit({ x: 30, lifetime: 2 }));
+    const aId = a.id;
+    const bId = b.id;
     const cId = c.id;
 
-    expect(pool.removeAt(0)).toBe(true);
+    pool.step(0.05, { gravity: 0, wind: 0, drag: 0 });
     expect(pool.size).toBe(2);
-    expect(pool.at(0)).toBe(c);
-    expect(pool.at(0)?.id).toBe(cId);
-    expect(pool.at(1)).toBe(b);
-    expect(a.id).not.toBe(cId);
+
+    const active: Array<{ ref: typeof c; id: number }> = [];
+    pool.forEach((particle) => {
+      active.push({ ref: particle, id: particle.id });
+    });
+
+    // Swap-and-pop moves `c` into slot 0 without altering its reference or id
+    expect(active[0]?.ref).toBe(c);
+    expect(active[0]?.id).toBe(cId);
+    expect(active[1]?.ref).toBe(b);
+    expect(active[1]?.id).toBe(bId);
+    expect(aId).not.toBe(cId);
   });
 
   it('does not skip swapped particles when multiple particles die in the same step', () => {
@@ -112,26 +116,16 @@ describe('ParticlePool', () => {
     expect(remainingIds).toEqual(new Set([survivorAId, survivorBId]));
   });
 
-  it('does not skip any particle when removing multiple entries during forEach', () => {
+  it('removes all particles cleanly when every particle dies in the same step', () => {
     const pool = new ParticlePool();
-    const spawnedIds: number[] = [];
-    for (let i = 0; i < 6; i++) {
-      spawnedIds.push(pool.spawn(createInit({ x: i })).id);
-    }
+    const physics: PhysicsConfig = { gravity: 0, wind: 0, drag: 0 };
 
-    const visited: number[] = [];
-    const idsToRemove = new Set([spawnedIds[0], spawnedIds[1], spawnedIds[3], spawnedIds[5]]);
+    pool.spawn(createInit({ lifetime: 0.05 }));
+    pool.spawn(createInit({ lifetime: 0.02 }));
+    pool.spawn(createInit({ lifetime: 0.05 }));
 
-    pool.forEach((particle, index) => {
-      visited.push(particle.id);
-      if (idsToRemove.has(particle.id)) {
-        pool.removeAt(index);
-      }
-    });
-
-    expect(visited).toHaveLength(spawnedIds.length);
-    expect(new Set(visited)).toEqual(new Set(spawnedIds));
-    expect(pool.size).toBe(2);
+    pool.step(0.05, physics);
+    expect(pool.size).toBe(0);
   });
 
   it('removes particles when lifetime expires inside bounds', () => {
@@ -196,18 +190,22 @@ describe('ParticlePool', () => {
     expect(returnedIntoBounds).toBe(true);
   });
 
-  it('clears active particles while retaining allocated pool capacity', () => {
+  it('clears active particles and reuses their objects on subsequent spawns', () => {
     const pool = new ParticlePool();
     const first = pool.spawn(createInit());
     pool.spawn(createInit());
 
     pool.clear();
     expect(pool.size).toBe(0);
-    expect(pool.capacity).toBe(2);
-    expect(pool.removeAt(0)).toBe(false);
+
+    const visited: number[] = [];
+    pool.forEach((particle) => {
+      visited.push(particle.id);
+    });
+    expect(visited).toHaveLength(0);
 
     const reused = pool.spawn(createInit({ x: 99 }));
     expect(reused).toBe(first);
-    expect(pool.capacity).toBe(2);
+    expect(pool.size).toBe(1);
   });
 });

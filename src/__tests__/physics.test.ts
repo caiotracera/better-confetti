@@ -1,21 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
-  getParticleProgress,
   isParticleAlive,
   isParticleOutOfBounds,
   type Particle,
+  type ParticleInit,
   type SimulationBounds,
 } from '@/particle';
-import {
-  clampDeltaTime,
-  DEFAULT_MAX_DELTA_TIME,
-  type PhysicsConfig,
-  stepParticle,
-} from '@/physics';
+import { MAX_DELTA_TIME, type PhysicsConfig } from '@/physics';
+import { ParticlePool } from '@/pool';
 
-function createParticle(overrides: Partial<Particle> = {}): Particle {
+function createInit(overrides: Partial<ParticleInit> = {}): ParticleInit {
   return {
-    id: 1,
     x: 100,
     y: 200,
     vx: 320,
@@ -24,32 +19,32 @@ function createParticle(overrides: Partial<Particle> = {}): Particle {
     rotationSpeed: 4.5,
     size: 10,
     color: '#ff4d4f',
-    age: 0,
     lifetime: 5,
     ...overrides,
   };
 }
 
 function simulateSeconds(
-  initial: Particle,
+  init: ParticleInit,
   durationSeconds: number,
   hz: number,
   physics: PhysicsConfig,
 ): Particle {
-  const particle: Particle = { ...initial };
+  const pool = new ParticlePool();
+  const particle = pool.spawn(init);
   const steps = Math.round(durationSeconds * hz);
   const dt = durationSeconds / steps;
 
   for (let i = 0; i < steps; i++) {
-    stepParticle(particle, dt, physics);
+    pool.step(dt, physics);
   }
 
   return particle;
 }
 
-describe('physics simulation', () => {
+describe('physics simulation via ParticlePool.step', () => {
   it('produces identical position, velocity, and rotation over 1s at 60, 120, and 240 Hz with drag', () => {
-    const initial = createParticle();
+    const initial = createInit();
     const physics: PhysicsConfig = {
       gravity: 900,
       wind: 120,
@@ -64,7 +59,7 @@ describe('physics simulation', () => {
     const k = physics.drag;
     const decay = Math.exp(-k);
     const phi1 = (1 - decay) / k;
-    const phi2 = (k - (1 - decay)) / (k * k);
+    const phi2 = (1 - phi1) / k;
     const expectedX = initial.x + initial.vx * phi1 + physics.wind * phi2;
     const expectedY = initial.y + initial.vy * phi1 + physics.gravity * phi2;
     const expectedVx = initial.vx * decay + physics.wind * phi1;
@@ -90,7 +85,7 @@ describe('physics simulation', () => {
   });
 
   it('produces identical position, velocity, and rotation over 1s at 60, 120, and 240 Hz without drag', () => {
-    const initial = createParticle({ vx: 250, vy: -400, rotationSpeed: -3.2 });
+    const initial = createInit({ vx: 250, vy: -400, rotationSpeed: -3.2 });
     const physics: PhysicsConfig = {
       gravity: 900,
       wind: -80,
@@ -125,7 +120,7 @@ describe('physics simulation', () => {
   });
 
   it('stays numerically accurate for very small non-zero drag across frame rates', () => {
-    const initial = createParticle();
+    const initial = createInit();
     const physics: PhysicsConfig = {
       gravity: 800,
       wind: 50,
@@ -133,7 +128,26 @@ describe('physics simulation', () => {
     };
 
     const at60 = simulateSeconds(initial, 1, 60, physics);
+    const at120 = simulateSeconds(initial, 1, 120, physics);
     const at240 = simulateSeconds(initial, 1, 240, physics);
+
+    const k = physics.drag;
+    const k2 = k * k;
+    const k3 = k2 * k;
+    const decay = Math.exp(-k);
+    const phi1 = 1 - k / 2 + k2 / 6 - k3 / 24;
+    const phi2 = 0.5 - k / 6 + k2 / 24 - k3 / 120;
+    const expectedVx = initial.vx * decay + physics.wind * phi1;
+    const expectedVy = initial.vy * decay + physics.gravity * phi1;
+    const expectedX = initial.x + initial.vx * phi1 + physics.wind * phi2;
+    const expectedY = initial.y + initial.vy * phi1 + physics.gravity * phi2;
+
+    for (const result of [at60, at120, at240]) {
+      expect(result.x).toBeCloseTo(expectedX, 9);
+      expect(result.y).toBeCloseTo(expectedY, 9);
+      expect(result.vx).toBeCloseTo(expectedVx, 9);
+      expect(result.vy).toBeCloseTo(expectedVy, 9);
+    }
 
     expect(at60.x).toBeCloseTo(at240.x, 9);
     expect(at60.y).toBeCloseTo(at240.y, 9);
@@ -142,42 +156,48 @@ describe('physics simulation', () => {
     expect(at60.rotation).toBeCloseTo(at240.rotation, 9);
   });
 
-  it('clamps negative, NaN, and huge delta-times safely', () => {
-    expect(clampDeltaTime(-1)).toBe(0);
-    expect(clampDeltaTime(-Infinity)).toBe(0);
-    expect(clampDeltaTime(Number.NaN)).toBe(0);
-    expect(clampDeltaTime(0)).toBe(0);
-    expect(clampDeltaTime(0.016)).toBe(0.016);
-    expect(clampDeltaTime(10)).toBe(DEFAULT_MAX_DELTA_TIME);
-    expect(clampDeltaTime(Infinity)).toBe(DEFAULT_MAX_DELTA_TIME);
-    expect(clampDeltaTime(0.2, 0.1)).toBe(0.1);
-    expect(clampDeltaTime(0.2, -1)).toBe(DEFAULT_MAX_DELTA_TIME);
-
+  it('clamps negative, NaN, and huge delta-times in ParticlePool.step', () => {
     const physics: PhysicsConfig = { gravity: 900, wind: 40, drag: 1.5 };
 
-    const unchanged = createParticle();
-    stepParticle(unchanged, -0.5, physics);
-    stepParticle(unchanged, Number.NaN, physics);
-    expect(unchanged).toEqual(createParticle());
+    const unchangedPool = new ParticlePool();
+    const unchanged = unchangedPool.spawn(createInit());
+    const snapshot = { ...unchanged };
 
-    const clamped = createParticle();
-    const reference = createParticle();
-    stepParticle(clamped, 5, physics);
-    stepParticle(reference, DEFAULT_MAX_DELTA_TIME, physics);
-    expect(clamped).toEqual(reference);
+    unchangedPool.step(-0.5, physics);
+    unchangedPool.step(-Infinity, physics);
+    unchangedPool.step(Number.NaN, physics);
+    unchangedPool.step(0, physics);
+
+    expect(unchangedPool.size).toBe(1);
+    expect(unchanged).toEqual(snapshot);
+
+    const clampedPool = new ParticlePool();
+    const clamped = clampedPool.spawn(createInit({ lifetime: 2 }));
+
+    const referencePool = new ParticlePool();
+    const reference = referencePool.spawn(createInit({ lifetime: 2 }));
+
+    clampedPool.step(5, physics);
+    referencePool.step(MAX_DELTA_TIME, physics);
+
+    expect(clampedPool.size).toBe(1);
+    expect(clamped.x).toBeCloseTo(reference.x, 12);
+    expect(clamped.y).toBeCloseTo(reference.y, 12);
+    expect(clamped.vx).toBeCloseTo(reference.vx, 12);
+    expect(clamped.vy).toBeCloseTo(reference.vy, 12);
+    expect(clamped.rotation).toBeCloseTo(reference.rotation, 12);
+    expect(clamped.age).toBeCloseTo(MAX_DELTA_TIME, 12);
+
+    clampedPool.step(Infinity, physics);
+    referencePool.step(MAX_DELTA_TIME, physics);
+
+    expect(clampedPool.size).toBe(1);
+    expect(clamped.age).toBeCloseTo(MAX_DELTA_TIME * 2, 12);
+    expect(clamped.y).toBeCloseTo(reference.y, 12);
   });
 });
 
-describe('particle lifecycle and bounds helpers', () => {
-  it('computes progress clamped to [0, 1]', () => {
-    expect(getParticleProgress({ age: 0, lifetime: 2 })).toBe(0);
-    expect(getParticleProgress({ age: 0.5, lifetime: 2 })).toBe(0.25);
-    expect(getParticleProgress({ age: 2, lifetime: 2 })).toBe(1);
-    expect(getParticleProgress({ age: 3, lifetime: 2 })).toBe(1);
-    expect(getParticleProgress({ age: -0.5, lifetime: 2 })).toBe(0);
-    expect(getParticleProgress({ age: 0, lifetime: 0 })).toBe(1);
-  });
-
+describe('particle bounds helpers', () => {
   it('detects left, right, and bottom exits while keeping particles above the top edge alive', () => {
     const bounds: SimulationBounds = { width: 800, height: 600 };
 
@@ -192,7 +212,7 @@ describe('particle lifecycle and bounds helpers', () => {
     // Above the top edge is never out of bounds
     expect(isParticleOutOfBounds({ x: 400, y: -500, size: 10 }, bounds)).toBe(false);
     expect(
-      isParticleAlive(createParticle({ x: 400, y: -500, age: 0.5, lifetime: 3 }), bounds),
+      isParticleAlive({ id: 1, age: 0.5, ...createInit({ x: 400, y: -500, lifetime: 3 }) }, bounds),
     ).toBe(true);
   });
 });

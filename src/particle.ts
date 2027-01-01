@@ -33,24 +33,6 @@ export interface SimulationBounds {
 }
 
 /**
- * Computes normalized lifecycle progress in [0, 1] as age / lifetime.
- */
-export function getParticleProgress(
-  particle: Readonly<Pick<Particle, 'age' | 'lifetime'>>,
-): number {
-  if (particle.lifetime <= 0) {
-    return 1;
-  }
-
-  const ratio = particle.age / particle.lifetime;
-  if (Number.isNaN(ratio) || ratio <= 0) {
-    return 0;
-  }
-
-  return Math.min(ratio, 1);
-}
-
-/**
  * Checks whether a particle has left the simulation area on the left, right, or bottom edge.
  * Particles above the top edge (y < 0) stay alive so upward launches can arc back into view.
  */

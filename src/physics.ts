@@ -16,23 +16,21 @@ export interface StepCoefficients {
   accelerationPositionFactor: number;
 }
 
-/** Default delta-time ceiling in seconds (50 ms / 20 FPS floor). */
-export const DEFAULT_MAX_DELTA_TIME = 0.05;
+/** Delta-time ceiling in seconds (50 ms / 20 FPS floor). */
+export const MAX_DELTA_TIME = 0.05;
 
 const SMALL_DRAG_THRESHOLD = 1e-3;
 
 /**
- * Clamps frame delta-time to [0, maxDeltaTime] so negative, NaN, or huge steps
+ * Clamps frame delta-time to [0, MAX_DELTA_TIME] so negative, NaN, or huge steps
  * cannot corrupt or destabilize the simulation.
  */
-export function clampDeltaTime(dt: number, maxDeltaTime = DEFAULT_MAX_DELTA_TIME): number {
+export function clampDeltaTime(dt: number): number {
   if (Number.isNaN(dt) || dt <= 0) {
     return 0;
   }
 
-  const limit =
-    Number.isFinite(maxDeltaTime) && maxDeltaTime > 0 ? maxDeltaTime : DEFAULT_MAX_DELTA_TIME;
-  return Math.min(dt, limit);
+  return Math.min(dt, MAX_DELTA_TIME);
 }
 
 /**
@@ -92,22 +90,4 @@ export function applyStepCoefficients(
   particle.vy = particle.vy * decay + physics.gravity * velocityPositionFactor;
   particle.rotation += particle.rotationSpeed * dt;
   particle.age += dt;
-}
-
-/**
- * Advances a single particle by clamped `dt` using exact exponential-drag kinematics.
- */
-export function stepParticle(
-  particle: Particle,
-  dt: number,
-  physics: Readonly<PhysicsConfig>,
-  maxDeltaTime = DEFAULT_MAX_DELTA_TIME,
-): void {
-  const safeDt = clampDeltaTime(dt, maxDeltaTime);
-  if (safeDt === 0) {
-    return;
-  }
-
-  const coeffs = computeStepCoefficients(safeDt, physics.drag);
-  applyStepCoefficients(particle, coeffs, physics);
 }
