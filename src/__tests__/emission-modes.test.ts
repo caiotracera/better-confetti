@@ -725,6 +725,37 @@ describe('emission modes and onComplete', () => {
     expect(zeroManualFire).toHaveBeenCalledTimes(1);
   });
 
+  it('drops a pending immediate onComplete when a real burst starts, and never repeats it after the cycle ends', async () => {
+    const onComplete = vi.fn();
+    const confetti = spawnController({ mode: 'manual', onComplete });
+
+    confetti.fire({ particleCount: 0 });
+    confetti.fire({ particleCount: 1 });
+    await flushTasks();
+    expect(onComplete).not.toHaveBeenCalled();
+
+    for (let steps = 0; rafQueue.size > 0 && steps < 300; steps++) {
+      stepFrame(50);
+    }
+    expect(onComplete).toHaveBeenCalledTimes(1);
+
+    getMediaQuery('(prefers-reduced-motion: reduce)').dispatchChange(true);
+    await flushTasks();
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('accepts fractional emission rates', () => {
+    spawnController({ mode: 'rain', particleCount: 0.5, duration: 4000, gravity: 0, drag: 0 });
+
+    stepFrame(16); // anchor
+    for (let i = 0; i < 80; i++) {
+      stepFrame(50);
+    }
+    fakeCtx?.resetCalls();
+    stepFrame(1);
+    expect(fakeCtx?.drawCalls).toHaveLength(2);
+  });
+
   it('handles re-entrant fire/reset/clear/destroy and thrown errors cleanly inside onComplete', () => {
     // Re-entrant fire() inside onComplete: single rAF, no double call
     let fires = 0;
