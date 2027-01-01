@@ -49,6 +49,11 @@ export interface ConfettiOptions {
   wind?: number;
   /** Linear drag coefficient in inverse seconds (1/s, >= 0). Default: 2.5. */
   drag?: number;
+  /**
+   * CSS `z-index` of the canvas, as an integer. Defaults to `9999` over the viewport and to no
+   * `z-index` inside a `container`. A modal `<dialog>` always stays in front of it.
+   */
+  zIndex?: number;
   /** Suppresses rendering and animation when `prefers-reduced-motion: reduce` is active. Default: true. */
   respectReducedMotion?: boolean;
   /**
@@ -94,6 +99,7 @@ export interface NormalizedConfettiOptions {
   duration: number;
   colors: readonly string[];
   physics: PhysicsConfig;
+  zIndex: number | undefined;
   respectReducedMotion: boolean;
   onComplete: (() => void) | undefined;
 }
@@ -122,6 +128,7 @@ export const DEFAULT_DURATION = 3000;
 export const DEFAULT_GRAVITY = 700;
 export const DEFAULT_WIND = 0;
 export const DEFAULT_DRAG = 2.5;
+export const DEFAULT_Z_INDEX = 9999;
 export const DEFAULT_RESPECT_REDUCED_MOTION = true;
 
 export const DEFAULT_ORIGIN_X = 0.5;
@@ -185,6 +192,11 @@ export function normalizeConfettiOptions(
       wind: finiteOrDefault(raw.wind, DEFAULT_WIND),
       drag: nonNegativeFiniteOrDefault(raw.drag, DEFAULT_DRAG),
     },
+    zIndex: Number.isInteger(raw.zIndex)
+      ? raw.zIndex
+      : raw.container === undefined
+        ? DEFAULT_Z_INDEX
+        : undefined,
     respectReducedMotion:
       typeof raw.respectReducedMotion === 'boolean'
         ? raw.respectReducedMotion

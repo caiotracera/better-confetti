@@ -130,6 +130,7 @@ Every option is optional. Apart from `container` and the color strings, an inval
 | `gravity`              | `700`     | Downward acceleration, in px/s².                                                                                                                  |
 | `wind`                 | `0`       | Horizontal acceleration, in px/s². Positive values push to the right.                                                                             |
 | `drag`                 | `2.5`     | Air resistance, in 1/s. Higher values slow particles sooner.                                                                                      |
+| `zIndex`               | `9999`    | CSS `z-index` of the canvas, as an integer. Inside a `container`, none is set by default.                                                         |
 | `respectReducedMotion` | `true`    | Draws nothing when the user prefers reduced motion.                                                                                               |
 | `onComplete`           | none      | Called after emission ends and the last particle is gone. `clear()` and `destroy()` cancel it.                                                    |
 
@@ -157,7 +158,7 @@ Every option is optional. Apart from `container` and the color strings, an inval
 
 It needs Canvas 2D and `ResizeObserver`, and the build targets ES2022. So far it has only been tested in Chrome. Reports from Firefox, Safari and real phones are welcome.
 
-The canvas has no `z-index`, so positioned elements with a positive one appear in front of the confetti.
+A modal `<dialog>` always appears in front of viewport confetti, whatever its `zIndex`. To celebrate inside one, pass the dialog as `container`.
 
 ## Roadmap
 

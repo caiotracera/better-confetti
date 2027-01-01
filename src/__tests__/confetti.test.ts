@@ -350,6 +350,24 @@ describe('createConfetti', () => {
     containerConfetti.destroy();
   });
 
+  it('puts viewport confetti in front by default and accepts an integer zIndex', () => {
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const zIndexOf = (options: ConfettiOptions): string | undefined => {
+      const controller = spawnController({ mode: 'manual', ...options });
+      const value = document.querySelector('canvas')?.style.zIndex;
+      controller.destroy();
+      return value;
+    };
+
+    expect(zIndexOf({})).toBe('9999');
+    expect(zIndexOf({ container })).toBe('');
+    expect(zIndexOf({ zIndex: -1 })).toBe('-1');
+    expect(zIndexOf({ container, zIndex: 5 })).toBe('5');
+    expect(zIndexOf({ zIndex: Number.NaN })).toBe('9999');
+    expect(zIndexOf({ zIndex: 1.5 })).toBe('9999');
+  });
+
   it('sets position: relative on static containers and restores inline position across multiple instances in any destroy order', () => {
     const staticContainer = document.createElement('div');
     document.body.appendChild(staticContainer);
