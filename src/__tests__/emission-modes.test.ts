@@ -386,12 +386,11 @@ describe('emission modes and onComplete', () => {
   it('spawns rain above the top edge across the full width and cannons split 50/50 from bottom corners inward', () => {
     // Rain: alternating x across [0, width], y = -size < 0, falling downward
     const rainValues = [
-      // Particle 1: size=0.5 (10), x=0 (0), angle=0.5 (270°), speed=0.5, color=0, rot=0, rotSpd=0.5, life=0.5
-      0.5,
-      0, 0.5, 0.5, 0, 0, 0.5, 0.5,
-      // Particle 2: size=0.5 (10), x=1 (800), angle=0.5 (270°), speed=0.5, color=0, rot=0, rotSpd=0.5, life=0.5
-      0.5,
-      1, 0.5, 0.5, 0, 0, 0.5, 0.5,
+      // Particle 1: x=0 (0), angle=0.5 (270°), speed=0.5, color=0, shape=0, size=0.5 (10), rot=0, rotSpd=0.5, life=0.5
+      0,
+      0.5, 0.5, 0, 0, 0.5, 0, 0.5, 0.5,
+      // Particle 2: x=1 (800), then the same values
+      1, 0.5, 0.5, 0, 0, 0.5, 0, 0.5, 0.5,
     ];
     let rainIdx = 0;
     randomSpy.mockImplementation(() => rainValues[rainIdx++] ?? 0.5);
@@ -920,8 +919,8 @@ describe('emission modes and onComplete', () => {
 
   it('ensures rain particles reach the bottom of a 1440px viewport with default physics and still terminate with gravity 0', () => {
     // Worst-case slowest/shortest-lived rain particle spawned at center x (not left edge)
-    // Order: size=1 (13px), x=0.5 (400px), angle=0 (255°), speed=0 (min), color=0, rot=0, rotSpd=0, life=0 (7s)
-    const seq = [1, 0.5, 0, 0, 0, 0, 0, 0];
+    // Order: x=0.5 (400px), angle=0 (255°), speed=0 (min), color=0, shape=0, size=1 (13px), rot=0, rotSpd=0, life=0 (7s)
+    const seq = [0.5, 0, 0, 0, 0, 1, 0, 0, 0];
     let idx = 0;
     randomSpy.mockImplementation(() => seq[idx++] ?? 0);
     setCanvasSize(800, 1440);

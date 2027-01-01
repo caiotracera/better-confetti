@@ -522,10 +522,11 @@ describe('createConfetti', () => {
     // Spread check: particle 1 uses angle rand=0 (45° up-right), particle 2 uses angle rand=1 (135° up-left)
     confetti.clear();
     const values = [
-      // Particle 1: angle=0, speed=0.5, color=0, rotation=0, rotSpeed=0.5, size=0.5, lifetime=0.5
-      0, 0.5, 0, 0, 0.5, 0.5, 0.5,
-      // Particle 2: angle=1, speed=0.5, color=0, rotation=0, rotSpeed=0.5, size=0.5, lifetime=0.5
-      1, 0.5, 0, 0, 0.5, 0.5, 0.5,
+      // Particle 1: angle=0, speed=0.5, color=0, shape=0, size=0.5, rotation=0, rotSpeed=0.5, lifetime=0.5
+      0,
+      0.5, 0, 0, 0.5, 0, 0.5, 0.5,
+      // Particle 2: angle=1, then the same values
+      1, 0.5, 0, 0, 0.5, 0, 0.5, 0.5,
     ];
     let idx = 0;
     randomSpy.mockImplementation(() => values[idx++] ?? 0.5);

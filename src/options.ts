@@ -9,6 +9,33 @@ export interface ConfettiOrigin {
   y?: number;
 }
 
+/**
+ * A built-in paper shape, a text or emoji, or an image. An image can be a URL or an element that is
+ * already loaded. Plain text takes the particle color; emoji and images keep their own.
+ */
+export type ConfettiShape =
+  | 'rect'
+  | 'circle'
+  | 'strip'
+  | 'star'
+  | { text: string }
+  | { image: string | HTMLImageElement | HTMLCanvasElement | ImageBitmap };
+
+/** Particle data passed to `drawShape`. Everything except `progress` is fixed for its lifetime. */
+export interface ShapeParticle {
+  /** Unique within one controller. */
+  readonly id: number;
+  readonly color: string;
+  /** Base size in CSS pixels. */
+  readonly size: number;
+  /** Position of the particle's shape in the `shapes` array, not counting invalid entries. */
+  readonly shapeIndex: number;
+  /** Age from 0 (just launched) to 1 (end of lifetime). */
+  readonly progress: number;
+}
+
+export type DrawShape = (ctx: CanvasRenderingContext2D, particle: ShapeParticle) => void;
+
 export interface ConfettiOptions {
   /**
    * Optional container element to mount the canvas into.
@@ -43,6 +70,24 @@ export interface ConfettiOptions {
   duration?: number;
   /** Palette of CSS colors sampled for spawned particles. */
   colors?: readonly string[];
+  /**
+   * Shapes sampled for spawned particles. Repeat one to make it more common. Default: `['rect']`.
+   * Images that fail to load are drawn as rectangles.
+   */
+  shapes?: readonly ConfettiShape[];
+  /**
+   * Draws every particle in place of the built-in shapes. The context is already moved to the
+   * particle center and rotated, with `fillStyle` set to its color, and is restored afterwards.
+   * The particle object is reused between calls, so copy any value you want to keep.
+   */
+  drawShape?: DrawShape;
+  /**
+   * Range of starting angles in degrees, centered on upright: `30` tilts up to 15 degrees to each
+   * side and `0` starts upright. Default: 360.
+   */
+  rotationRange?: number;
+  /** Maximum spin in degrees per second, in either direction. `0` disables it. Default: 450. */
+  rotationSpeed?: number;
   /** Downward acceleration in CSS pixels per second squared. Default: 700. */
   gravity?: number;
   /** Horizontal acceleration in CSS pixels per second squared. Default: 0. */
@@ -98,6 +143,10 @@ export interface NormalizedConfettiOptions {
   particleCount: number;
   duration: number;
   colors: readonly string[];
+  shapes: readonly ConfettiShape[];
+  drawShape: DrawShape | undefined;
+  rotationRange: number;
+  rotationSpeed: number;
   physics: PhysicsConfig;
   zIndex: number | undefined;
   respectReducedMotion: boolean;
@@ -128,6 +177,9 @@ export const DEFAULT_DURATION = 3000;
 export const DEFAULT_GRAVITY = 700;
 export const DEFAULT_WIND = 0;
 export const DEFAULT_DRAG = 2.5;
+export const DEFAULT_SHAPES: readonly ConfettiShape[] = ['rect'];
+export const DEFAULT_ROTATION_RANGE = 360;
+export const DEFAULT_ROTATION_SPEED = 450;
 export const DEFAULT_Z_INDEX = 9999;
 export const DEFAULT_RESPECT_REDUCED_MOTION = true;
 
@@ -170,6 +222,37 @@ function normalizeColors(colors: readonly string[] | undefined): readonly string
   return valid.length > 0 ? valid : DEFAULT_COLORS;
 }
 
+/** Checks the object tag because `instanceof` fails for elements from another frame. */
+function isImageSource(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return value.trim().length > 0;
+  }
+
+  const tag = Object.prototype.toString.call(value);
+  return (
+    tag === '[object HTMLImageElement]' ||
+    tag === '[object HTMLCanvasElement]' ||
+    tag === '[object ImageBitmap]'
+  );
+}
+
+function isConfettiShape(value: unknown): value is ConfettiShape {
+  if (typeof value !== 'object' || value === null) {
+    return value === 'rect' || value === 'circle' || value === 'strip' || value === 'star';
+  }
+
+  if ('text' in value) {
+    return typeof value.text === 'string' && value.text.trim().length > 0;
+  }
+
+  return 'image' in value && isImageSource(value.image);
+}
+
+function normalizeShapes(shapes: readonly ConfettiShape[] | undefined): readonly ConfettiShape[] {
+  const valid = Array.isArray(shapes) ? shapes.filter(isConfettiShape) : [];
+  return valid.length > 0 ? valid : DEFAULT_SHAPES;
+}
+
 function isConfettiMode(value: unknown): value is ConfettiMode {
   return value === 'burst' || value === 'manual' || value === 'rain' || value === 'cannons';
 }
@@ -187,6 +270,10 @@ export function normalizeConfettiOptions(
     particleCount: isContinuous ? rawCount : Math.floor(rawCount),
     duration: normalizeDuration(raw.duration),
     colors: normalizeColors(raw.colors),
+    shapes: normalizeShapes(raw.shapes),
+    drawShape: typeof raw.drawShape === 'function' ? raw.drawShape : undefined,
+    rotationRange: nonNegativeFiniteOrDefault(raw.rotationRange, DEFAULT_ROTATION_RANGE),
+    rotationSpeed: nonNegativeFiniteOrDefault(raw.rotationSpeed, DEFAULT_ROTATION_SPEED),
     physics: {
       gravity: finiteOrDefault(raw.gravity, DEFAULT_GRAVITY),
       wind: finiteOrDefault(raw.wind, DEFAULT_WIND),

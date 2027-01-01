@@ -15,8 +15,12 @@ export interface Particle {
   rotationSpeed: number;
   /** Base size in CSS pixels. */
   size: number;
+  /** Farthest the drawing reaches from the center in CSS pixels. */
+  margin: number;
   /** CSS color value. */
   color: string;
+  /** Index into the configured shapes. */
+  shapeIndex: number;
   /** Elapsed time since spawn in seconds. */
   age: number;
   /** Maximum lifetime in seconds. */
@@ -37,10 +41,10 @@ export interface SimulationBounds {
  * Particles above the top edge (y < 0) stay alive so upward launches can arc back into view.
  */
 export function isParticleOutOfBounds(
-  particle: Readonly<Pick<Particle, 'x' | 'y' | 'size'>>,
+  particle: Readonly<Pick<Particle, 'x' | 'y' | 'margin'>>,
   bounds: Readonly<SimulationBounds>,
 ): boolean {
-  const margin = Math.max(0, particle.size);
+  const margin = Math.max(0, particle.margin);
   return (
     particle.x + margin < 0 ||
     particle.x - margin > bounds.width ||
