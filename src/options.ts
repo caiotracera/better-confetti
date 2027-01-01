@@ -1,6 +1,6 @@
 import type { PhysicsConfig } from '@/physics';
 
-export type ConfettiMode = 'burst' | 'manual';
+export type ConfettiMode = 'burst' | 'manual' | 'rain' | 'cannons';
 
 export interface ConfettiOrigin {
   /** Horizontal origin relative to simulation width in [0, 1]. Default: 0.5. */
@@ -21,10 +21,26 @@ export interface ConfettiOptions {
    * The container must already be attached to the document when `createConfetti` is called.
    */
   container?: HTMLElement | null;
-  /** `'burst'` fires immediately on creation (default); `'manual'` waits for `fire()`. */
+  /**
+   * Emission mode:
+   * - `'burst'` (default): fires one burst on creation.
+   * - `'manual'`: idle until `fire()` is called.
+   * - `'rain'`: continuously emits particles across the top edge for `duration` ms.
+   * - `'cannons'`: continuously emits from the bottom-left and bottom-right corners for `duration` ms.
+   */
   mode?: ConfettiMode;
-  /** Default number of particles spawned per burst. Default: 80. */
+  /**
+   * In `'burst'` and `'manual'` modes, default number of particles spawned per burst.
+   * In `'rain'` and `'cannons'` modes, total continuous emission rate in particles per second.
+   * Default: 80.
+   */
   particleCount?: number;
+  /**
+   * Duration in milliseconds for continuous emission in `'rain'` and `'cannons'` modes.
+   * Pass `Infinity` to emit until `clear()` or `destroy()`. `NaN` or negative values fall back to
+   * the default (`3000`). Ignored in `'burst'` and `'manual'` modes.
+   */
+  duration?: number;
   /** Palette of CSS colors sampled for spawned particles. */
   colors?: readonly string[];
   /** Downward acceleration in CSS pixels per second squared. Default: 700. */
@@ -35,6 +51,13 @@ export interface ConfettiOptions {
   drag?: number;
   /** Suppresses rendering and animation when `prefers-reduced-motion: reduce` is active. Default: true. */
   respectReducedMotion?: boolean;
+  /**
+   * Called with no arguments once emission has finished and the last active particle disappears.
+   * When reduced motion is active or a cycle has nothing to emit, called asynchronously via
+   * `queueMicrotask`. Never called by no-op controllers (SSR, missing 2D context, or invalid
+   * container). Non-function values are ignored.
+   */
+  onComplete?: () => void;
 }
 
 export interface FireOptions {
@@ -57,20 +80,22 @@ export interface ConfettiController {
   pause(): void;
   /** Resumes a paused simulation. */
   resume(): void;
-  /** Clears all active particles and erases the canvas. */
+  /** Stops any active emission, clears all active particles, and erases the canvas without calling `onComplete`. */
   clear(): void;
-  /** Clears particles, resets paused state, and fires again when `mode` is `'burst'`. */
+  /** Clears particles and emission, resets paused state, and restarts the configured mode from scratch. */
   reset(): void;
-  /** Tears down the canvas, animation frame, observers, and listeners. Safe to call repeatedly. */
+  /** Tears down the canvas, animation frame, observers, and listeners without calling `onComplete`. Safe to call repeatedly. */
   destroy(): void;
 }
 
 export interface NormalizedConfettiOptions {
   mode: ConfettiMode;
   particleCount: number;
+  duration: number;
   colors: readonly string[];
   physics: PhysicsConfig;
   respectReducedMotion: boolean;
+  onComplete: (() => void) | undefined;
 }
 
 export interface NormalizedFireOptions {
@@ -93,6 +118,7 @@ export const DEFAULT_COLORS: readonly string[] = [
 
 export const DEFAULT_MODE: ConfettiMode = 'burst';
 export const DEFAULT_PARTICLE_COUNT = 80;
+export const DEFAULT_DURATION = 3000;
 export const DEFAULT_GRAVITY = 700;
 export const DEFAULT_WIND = 0;
 export const DEFAULT_DRAG = 2.5;
@@ -112,6 +138,14 @@ function nonNegativeFiniteOrDefault(value: number | undefined, fallback: number)
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fallback;
 }
 
+function normalizeDuration(value: number | undefined): number {
+  if (typeof value !== 'number' || Number.isNaN(value) || value < 0) {
+    return DEFAULT_DURATION;
+  }
+
+  return value;
+}
+
 function unitIntervalOrDefault(value: number | undefined, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     return fallback;
@@ -129,18 +163,22 @@ function normalizeColors(colors: readonly string[] | undefined): readonly string
   return valid.length > 0 ? valid : DEFAULT_COLORS;
 }
 
+function isConfettiMode(value: unknown): value is ConfettiMode {
+  return value === 'burst' || value === 'manual' || value === 'rain' || value === 'cannons';
+}
+
 export function normalizeConfettiOptions(
   options?: ConfettiOptions | null,
 ): NormalizedConfettiOptions {
   const raw: ConfettiOptions = options !== null && typeof options === 'object' ? options : {};
-  const mode: ConfettiMode =
-    raw.mode === 'manual' || raw.mode === 'burst' ? raw.mode : DEFAULT_MODE;
+  const mode: ConfettiMode = isConfettiMode(raw.mode) ? raw.mode : DEFAULT_MODE;
+  const isContinuous = mode === 'rain' || mode === 'cannons';
+  const rawCount = nonNegativeFiniteOrDefault(raw.particleCount, DEFAULT_PARTICLE_COUNT);
 
   return {
     mode,
-    particleCount: Math.floor(
-      nonNegativeFiniteOrDefault(raw.particleCount, DEFAULT_PARTICLE_COUNT),
-    ),
+    particleCount: isContinuous ? rawCount : Math.floor(rawCount),
+    duration: normalizeDuration(raw.duration),
     colors: normalizeColors(raw.colors),
     physics: {
       gravity: finiteOrDefault(raw.gravity, DEFAULT_GRAVITY),
@@ -151,6 +189,7 @@ export function normalizeConfettiOptions(
       typeof raw.respectReducedMotion === 'boolean'
         ? raw.respectReducedMotion
         : DEFAULT_RESPECT_REDUCED_MOTION,
+    onComplete: typeof raw.onComplete === 'function' ? raw.onComplete : undefined,
   };
 }
 

@@ -6,6 +6,7 @@ import {
   normalizeFireOptions,
 } from '@/options';
 import type { SimulationBounds } from '@/particle';
+import { clampDeltaTime } from '@/physics';
 import { ParticlePool } from '@/pool';
 
 const DEG_TO_RAD = Math.PI / 180;
@@ -14,6 +15,15 @@ const MAX_SIZE = 13;
 const RECT_ASPECT_RATIO = 0.55;
 const MIN_LIFETIME = 2.5;
 const MAX_LIFETIME = 4;
+const RAIN_ANGLE = 270;
+const RAIN_SPREAD = 30;
+const RAIN_SPEED = 180;
+const RAIN_MIN_LIFETIME = 7;
+const RAIN_MAX_LIFETIME = 9;
+const CANNON_LEFT_ANGLE = 60;
+const CANNON_RIGHT_ANGLE = 120;
+const CANNON_SPREAD = 40;
+const CANNON_SPEED = 1200;
 const MAX_ROTATION_SPEED = 8;
 const MIN_SPEED_FACTOR = 0.55;
 const SPEED_JITTER_RANGE = 0.6;
@@ -98,8 +108,9 @@ function releaseContainerPosition(container: HTMLElement): void {
 
 /**
  * Creates a canvas-backed confetti controller.
- * Safe to import and invoke in SSR environments (returns a no-op controller when `window`,
- * `document`, a valid mount target, or a 2D canvas context is unavailable).
+ * Safe to import and invoke in SSR environments: returns a no-op controller (which never invokes
+ * `onComplete`) when `window`, `document`, a valid mount target, or a 2D canvas context is
+ * unavailable.
  */
 export function createConfetti(options?: ConfettiOptions | null): ConfettiController {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
@@ -154,10 +165,41 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
   let reducedMotionQuery: MediaQueryList | null = null;
   let resizeObserver: ResizeObserver | null = null;
 
+  let emitting = false;
+  let emissionRemaining = 0;
+  let emissionCarry = 0;
+  let cannonSide: 0 | 1 = 0;
+  let cycleActive = false;
+  let cycleToken = 0;
+
   const isMotionReduced = (): boolean => config.respectReducedMotion && reducedMotion;
 
+  const hasWork = (): boolean => emitting || pool.size > 0;
+
   const canRun = (): boolean =>
-    !destroyed && !userPaused && !hidden && !isMotionReduced() && pool.size > 0;
+    !destroyed && !userPaused && !hidden && !isMotionReduced() && hasWork();
+
+  const stopEmission = (): void => {
+    emitting = false;
+    emissionRemaining = 0;
+    emissionCarry = 0;
+    cannonSide = 0;
+  };
+
+  const scheduleImmediateComplete = (): void => {
+    if (config.onComplete === undefined) {
+      return;
+    }
+
+    const token = cycleToken;
+    queueMicrotask(() => {
+      if (destroyed || token !== cycleToken) {
+        return;
+      }
+
+      config.onComplete?.();
+    });
+  };
 
   const clearCanvas = (): void => {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -188,6 +230,90 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
     lastTimestamp = null;
   };
 
+  const spawnParticles = (
+    x: number,
+    y: number,
+    count: number,
+    angle: number,
+    spread: number,
+    speed: number,
+    minLifetime: number,
+    maxLifetime: number,
+    fixedSize?: number,
+  ): void => {
+    const halfSpread = spread * 0.5;
+    const colors = config.colors;
+
+    for (let i = 0; i < count; i++) {
+      const launchAngle = (angle + randomRange(-halfSpread, halfSpread)) * DEG_TO_RAD;
+      const launchSpeed = speed * (MIN_SPEED_FACTOR + Math.random() * SPEED_JITTER_RANGE);
+      const color = colors[Math.floor(Math.random() * colors.length)] ?? colors[0] ?? '#ff595e';
+
+      pool.spawn({
+        x,
+        y,
+        vx: Math.cos(launchAngle) * launchSpeed,
+        vy: -Math.sin(launchAngle) * launchSpeed,
+        rotation: randomRange(0, Math.PI * 2),
+        rotationSpeed: randomRange(-MAX_ROTATION_SPEED, MAX_ROTATION_SPEED),
+        size: fixedSize ?? randomRange(MIN_SIZE, MAX_SIZE),
+        color,
+        lifetime: randomRange(minLifetime, maxLifetime),
+      });
+    }
+  };
+
+  const emitForStep = (safeDt: number): void => {
+    if (!emitting) {
+      return;
+    }
+
+    const emitDt = Math.min(safeDt, emissionRemaining);
+    if (Number.isFinite(emissionRemaining)) {
+      emissionRemaining = Math.max(0, emissionRemaining - emitDt);
+    }
+
+    emissionCarry += config.particleCount * emitDt;
+    const count = Math.floor(emissionCarry + 1e-9);
+    emissionCarry = Math.max(0, emissionCarry - count);
+
+    if (config.mode === 'rain') {
+      for (let i = 0; i < count; i++) {
+        const size = randomRange(MIN_SIZE, MAX_SIZE);
+        spawnParticles(
+          randomRange(0, bounds.width),
+          -size,
+          1,
+          RAIN_ANGLE,
+          RAIN_SPREAD,
+          RAIN_SPEED,
+          RAIN_MIN_LIFETIME,
+          RAIN_MAX_LIFETIME,
+          size,
+        );
+      }
+    } else if (config.mode === 'cannons') {
+      for (let i = 0; i < count; i++) {
+        const isLeft = cannonSide === 0;
+        cannonSide = isLeft ? 1 : 0;
+        spawnParticles(
+          isLeft ? 0 : bounds.width,
+          bounds.height,
+          1,
+          isLeft ? CANNON_LEFT_ANGLE : CANNON_RIGHT_ANGLE,
+          CANNON_SPREAD,
+          CANNON_SPEED,
+          MIN_LIFETIME,
+          MAX_LIFETIME,
+        );
+      }
+    }
+
+    if (emissionRemaining <= 0) {
+      stopEmission();
+    }
+  };
+
   const tick = (timestamp: number): void => {
     rafId = null;
 
@@ -197,8 +323,11 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
     }
 
     if (lastTimestamp !== null) {
-      const dt = (timestamp - lastTimestamp) / 1000;
-      pool.step(dt, config.physics, bounds);
+      const safeDt = clampDeltaTime((timestamp - lastTimestamp) / 1000);
+      if (safeDt > 0) {
+        pool.step(safeDt, config.physics, bounds);
+        emitForStep(safeDt);
+      }
     }
     lastTimestamp = timestamp;
 
@@ -206,8 +335,14 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
 
     if (canRun()) {
       rafId = window.requestAnimationFrame(tick);
-    } else {
-      lastTimestamp = null;
+      return;
+    }
+
+    lastTimestamp = null;
+
+    if (!destroyed && cycleActive && !hasWork()) {
+      cycleActive = false;
+      config.onComplete?.();
     }
   };
 
@@ -297,6 +432,9 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
     }
 
     stopLoop();
+    stopEmission();
+    cycleActive = false;
+    cycleToken++;
     pool.clear();
     clearCanvas();
   };
@@ -308,43 +446,69 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
 
     reducedMotion = event.matches;
     if (isMotionReduced()) {
+      const wasActive = cycleActive;
       clear();
+      if (wasActive) {
+        scheduleImmediateComplete();
+      }
     }
   };
 
   const fire = (fireOptions?: FireOptions): void => {
-    if (destroyed || isMotionReduced()) {
+    if (destroyed) {
+      return;
+    }
+
+    if (isMotionReduced()) {
+      scheduleImmediateComplete();
       return;
     }
 
     const burst = normalizeFireOptions(fireOptions, config.particleCount);
     if (burst.particleCount === 0) {
+      if (!hasWork()) {
+        scheduleImmediateComplete();
+      }
       return;
     }
 
-    const spawnX = burst.originX * bounds.width;
-    const spawnY = burst.originY * bounds.height;
-    const halfSpread = burst.spread * 0.5;
-    const colors = config.colors;
+    spawnParticles(
+      burst.originX * bounds.width,
+      burst.originY * bounds.height,
+      burst.particleCount,
+      burst.angle,
+      burst.spread,
+      burst.speed,
+      MIN_LIFETIME,
+      MAX_LIFETIME,
+    );
 
-    for (let i = 0; i < burst.particleCount; i++) {
-      const launchAngle = (burst.angle + randomRange(-halfSpread, halfSpread)) * DEG_TO_RAD;
-      const launchSpeed = burst.speed * (MIN_SPEED_FACTOR + Math.random() * SPEED_JITTER_RANGE);
-      const color = colors[Math.floor(Math.random() * colors.length)] ?? colors[0] ?? '#ff595e';
+    cycleActive = true;
+    cycleToken++;
+    startLoop();
+  };
 
-      pool.spawn({
-        x: spawnX,
-        y: spawnY,
-        vx: Math.cos(launchAngle) * launchSpeed,
-        vy: -Math.sin(launchAngle) * launchSpeed,
-        rotation: randomRange(0, Math.PI * 2),
-        rotationSpeed: randomRange(-MAX_ROTATION_SPEED, MAX_ROTATION_SPEED),
-        size: randomRange(MIN_SIZE, MAX_SIZE),
-        color,
-        lifetime: randomRange(MIN_LIFETIME, MAX_LIFETIME),
-      });
+  const startMode = (): void => {
+    if (config.mode === 'manual') {
+      return;
     }
 
+    if (config.mode === 'burst') {
+      fire();
+      return;
+    }
+
+    if (isMotionReduced() || config.particleCount === 0 || config.duration === 0) {
+      scheduleImmediateComplete();
+      return;
+    }
+
+    emitting = true;
+    emissionRemaining = config.duration / 1000;
+    emissionCarry = 0;
+    cannonSide = 0;
+    cycleActive = true;
+    cycleToken++;
     startLoop();
   };
 
@@ -373,10 +537,7 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
 
     clear();
     userPaused = false;
-
-    if (config.mode === 'burst') {
-      fire();
-    }
+    startMode();
   };
 
   const destroy = (): void => {
@@ -386,6 +547,9 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
 
     destroyed = true;
     stopLoop();
+    stopEmission();
+    cycleActive = false;
+    cycleToken++;
     pool.clear();
 
     if (resizeObserver !== null) {
@@ -433,9 +597,7 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
 
   document.addEventListener('visibilitychange', handleVisibilityChange);
 
-  if (config.mode === 'burst') {
-    fire();
-  }
+  startMode();
 
   return {
     fire,
