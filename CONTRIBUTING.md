@@ -28,7 +28,7 @@ npm run check
 | `src/options.ts`                 | Public types, defaults and input validation.                      |
 | `src/physics.ts`                 | Motion for one time step.                                         |
 | `src/pool.ts`, `src/particle.ts` | Particle storage and lifetime.                                    |
-| `src/react/`                     | React entry point, still a placeholder.                           |
+| `src/react/`                     | React entry point, a placeholder that isn't published yet.        |
 | `src/__tests__/`                 | Tests.                                                            |
 
 ## Rules for the engine
