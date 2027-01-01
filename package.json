@@ -32,7 +32,7 @@
   },
   "scripts": {
     "prepublishOnly": "npm run check",
-    "prepare": "git config core.hooksPath .githooks || true",
+    "prepare": "node -e \"require('fs').existsSync('.git') && require('child_process').execSync('git config core.hooksPath .githooks')\"",
     "build": "tsdown",
     "dev": "tsdown --watch",
     "typecheck": "tsc --noEmit",
