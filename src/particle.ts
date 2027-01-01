@@ -17,6 +17,8 @@ export interface Particle {
   size: number;
   /** CSS color value. */
   color: string;
+  /** Index into the configured shapes. */
+  shapeIndex: number;
   /** Elapsed time since spawn in seconds. */
   age: number;
   /** Maximum lifetime in seconds. */

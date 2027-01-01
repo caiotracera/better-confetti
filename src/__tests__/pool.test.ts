@@ -15,6 +15,7 @@ function createInit(overrides: Partial<ParticleInit> = {}): ParticleInit {
     rotationSpeed: 1,
     size: 10,
     color: '#22c55e',
+    shapeIndex: 0,
     lifetime: 2,
     ...overrides,
   };

@@ -8,11 +8,11 @@ import {
 import type { SimulationBounds } from '@/particle';
 import { clampDeltaTime } from '@/physics';
 import { ParticlePool } from '@/pool';
+import { createShapeRenderer, shapeSizeFactor } from '@/shapes';
 
 const DEG_TO_RAD = Math.PI / 180;
 const MIN_SIZE = 7;
 const MAX_SIZE = 13;
-const RECT_ASPECT_RATIO = 0.55;
 const MIN_LIFETIME = 2.5;
 const MAX_LIFETIME = 4;
 const RAIN_ANGLE = 270;
@@ -24,7 +24,6 @@ const CANNON_LEFT_ANGLE = 60;
 const CANNON_RIGHT_ANGLE = 120;
 const CANNON_SPREAD = 40;
 const CANNON_SPEED = 1200;
-const MAX_ROTATION_SPEED = 8;
 const MIN_SPEED_FACTOR = 0.55;
 const SPEED_JITTER_RANGE = 0.6;
 
@@ -153,6 +152,7 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
   mountTarget.appendChild(canvas);
 
   const pool = new ParticlePool();
+  const drawParticle = createShapeRenderer(ctx, config.shapes, config.drawShape);
   const bounds: SimulationBounds = { width: 0, height: 0 };
 
   let dpr = 1;
@@ -213,14 +213,16 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
     clearCanvas();
 
     pool.forEach((particle) => {
-      const width = particle.size;
-      const height = particle.size * RECT_ASPECT_RATIO;
       ctx.save();
-      ctx.translate(particle.x, particle.y);
-      ctx.rotate(particle.rotation);
-      ctx.fillStyle = particle.color;
-      ctx.fillRect(-width * 0.5, -height * 0.5, width, height);
-      ctx.restore();
+      try {
+        ctx.translate(particle.x, particle.y);
+        ctx.rotate(particle.rotation);
+        ctx.fillStyle = particle.color;
+        drawParticle(particle, dpr);
+      } finally {
+        // `drawShape` is user code and may throw
+        ctx.restore();
+      }
     });
   };
 
@@ -234,32 +236,37 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
 
   const spawnParticles = (
     x: number,
-    y: number,
+    /** `null` places each particle just above the top edge. */
+    y: number | null,
     count: number,
     angle: number,
     spread: number,
     speed: number,
     minLifetime: number,
     maxLifetime: number,
-    fixedSize?: number,
   ): void => {
     const halfSpread = spread * 0.5;
-    const colors = config.colors;
+    const { colors, shapes } = config;
+    const halfRotation = config.rotationRange * 0.5 * DEG_TO_RAD;
+    const maxSpin = config.rotationSpeed * DEG_TO_RAD;
 
     for (let i = 0; i < count; i++) {
       const launchAngle = (angle + randomRange(-halfSpread, halfSpread)) * DEG_TO_RAD;
       const launchSpeed = speed * (MIN_SPEED_FACTOR + Math.random() * SPEED_JITTER_RANGE);
       const color = colors[Math.floor(Math.random() * colors.length)] ?? colors[0] ?? '#ff595e';
+      const shapeIndex = Math.floor(Math.random() * shapes.length);
+      const size = randomRange(MIN_SIZE, MAX_SIZE) * shapeSizeFactor(shapes[shapeIndex]);
 
       pool.spawn({
         x,
-        y,
+        y: y ?? -size,
         vx: Math.cos(launchAngle) * launchSpeed,
         vy: -Math.sin(launchAngle) * launchSpeed,
-        rotation: randomRange(0, Math.PI * 2),
-        rotationSpeed: randomRange(-MAX_ROTATION_SPEED, MAX_ROTATION_SPEED),
-        size: fixedSize ?? randomRange(MIN_SIZE, MAX_SIZE),
+        rotation: randomRange(-halfRotation, halfRotation),
+        rotationSpeed: randomRange(-maxSpin, maxSpin),
+        size,
         color,
+        shapeIndex,
         lifetime: randomRange(minLifetime, maxLifetime),
       });
     }
@@ -281,17 +288,15 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
 
     if (config.mode === 'rain') {
       for (let i = 0; i < count; i++) {
-        const size = randomRange(MIN_SIZE, MAX_SIZE);
         spawnParticles(
           randomRange(0, bounds.width),
-          -size,
+          null,
           1,
           RAIN_ANGLE,
           RAIN_SPREAD,
           RAIN_SPEED,
           RAIN_MIN_LIFETIME,
           RAIN_MAX_LIFETIME,
-          size,
         );
       }
     } else if (config.mode === 'cannons') {
