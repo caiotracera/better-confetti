@@ -12,7 +12,7 @@ import {
 } from '@/physics';
 
 /**
- * Object pool for particles with O(1) swap-and-pop removal and zero per-frame allocations.
+ * Object pool for particles with O(1) swap-and-pop removal and no per-particle allocations per frame.
  * Active particles live in indices [0, size); inactive particles stay pooled for reuse.
  */
 export class ParticlePool {

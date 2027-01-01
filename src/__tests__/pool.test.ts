@@ -84,6 +84,10 @@ describe('ParticlePool', () => {
     expect(active[1]?.ref).toBe(b);
     expect(active[1]?.id).toBe(bId);
     expect(aId).not.toBe(cId);
+
+    // The next spawn must recycle the dead particle, not overwrite the one that was moved
+    expect(pool.spawn(createInit({ x: 40 }))).toBe(a);
+    expect(c.id).toBe(cId);
   });
 
   it('does not skip swapped particles when multiple particles die in the same step', () => {
