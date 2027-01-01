@@ -379,6 +379,12 @@ describe('createConfetti', () => {
     c.destroy();
     expect(staticContainer.style.position).toBe('static');
 
+    // A position the app set while mounted survives destroy
+    const moved = spawnController({ container: staticContainer, mode: 'manual' });
+    staticContainer.style.position = 'fixed';
+    moved.destroy();
+    expect(staticContainer.style.position).toBe('fixed');
+
     // Non-static container (inline or via stylesheet) is never modified
     const positioned = document.createElement('div');
     positioned.style.position = 'absolute';

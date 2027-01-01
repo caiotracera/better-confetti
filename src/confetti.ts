@@ -89,7 +89,10 @@ function releaseContainerPosition(container: HTMLElement): void {
   state.count--;
   if (state.count === 0) {
     managedContainerPositions.delete(container);
-    container.style.position = state.previousPosition;
+    // The app may have repositioned the container since; only undo our own value
+    if (container.style.position === 'relative') {
+      container.style.position = state.previousPosition;
+    }
   }
 }
 

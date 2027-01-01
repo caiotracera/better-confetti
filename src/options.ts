@@ -18,6 +18,7 @@ export interface ConfettiOptions {
    * When a valid element is provided, an `absolute` canvas fills it. If the container's computed
    * `position` is `'static'`, the engine temporarily sets inline `position: relative` and restores
    * the previous inline value once all instances mounted on that container are destroyed.
+   * The container must already be attached to the document when `createConfetti` is called.
    */
   container?: HTMLElement | null;
   /** `'burst'` fires immediately on creation (default); `'manual'` waits for `fire()`. */
