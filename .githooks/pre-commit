@@ -1,0 +1,12 @@
+#!/bin/sh
+# Fixes staged files with Biome. With unstaged changes around, it only checks,
+# so nothing you left out ends up in the commit.
+if git diff --quiet; then
+  npx --no-install biome check --write --staged --no-errors-on-unmatched || exit 1
+  git add --update
+else
+  npx --no-install biome check --staged --no-errors-on-unmatched || {
+    echo 'Run "npm run lint:fix", stage the result and commit again.' >&2
+    exit 1
+  }
+fi

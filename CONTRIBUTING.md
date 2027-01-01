@@ -20,6 +20,8 @@ npm run check
 | `npm run test:watch` | Runs the tests again on every change.                    |
 | `npm run build`      | Writes the package to `dist/`.                           |
 
+`npm ci` also turns on a pre-commit hook that formats your staged files with Biome. If you have unstaged changes, it only checks and asks you to fix them.
+
 ## Where things are
 
 | Path                             | Contents                                                          |
