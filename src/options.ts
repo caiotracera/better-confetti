@@ -12,12 +12,14 @@ export interface ConfettiOrigin {
 export interface ConfettiOptions {
   /**
    * Optional container element to mount the canvas into.
-   * When omitted, a `fixed` full-viewport canvas is appended to `document.body`.
-   * When provided, an `absolute` canvas fills the container; the container must use a
-   * non-`static` CSS `position` (such as `relative`, `absolute`, or `fixed`) because the
-   * engine never mutates container styles.
+   * When omitted (`undefined`), a `fixed` full-viewport canvas is appended to `document.body`.
+   * When explicitly `null` or not a valid element, `createConfetti` returns a no-op controller
+   * without touching the DOM.
+   * When a valid element is provided, an `absolute` canvas fills it. If the container's computed
+   * `position` is `'static'`, the engine temporarily sets inline `position: relative` and restores
+   * the previous inline value once all instances mounted on that container are destroyed.
    */
-  container?: HTMLElement;
+  container?: HTMLElement | null;
   /** `'burst'` fires immediately on creation (default); `'manual'` waits for `fire()`. */
   mode?: ConfettiMode;
   /** Default number of particles spawned per burst. Default: 80. */
@@ -63,7 +65,6 @@ export interface ConfettiController {
 }
 
 export interface NormalizedConfettiOptions {
-  container: HTMLElement | undefined;
   mode: ConfettiMode;
   particleCount: number;
   colors: readonly string[];
@@ -127,31 +128,33 @@ function normalizeColors(colors: readonly string[] | undefined): readonly string
   return valid.length > 0 ? valid : DEFAULT_COLORS;
 }
 
-export function normalizeConfettiOptions(options: ConfettiOptions = {}): NormalizedConfettiOptions {
+export function normalizeConfettiOptions(
+  options?: ConfettiOptions | null,
+): NormalizedConfettiOptions {
+  const raw: ConfettiOptions = options !== null && typeof options === 'object' ? options : {};
   const mode: ConfettiMode =
-    options.mode === 'manual' || options.mode === 'burst' ? options.mode : DEFAULT_MODE;
+    raw.mode === 'manual' || raw.mode === 'burst' ? raw.mode : DEFAULT_MODE;
 
   return {
-    container: options.container,
     mode,
     particleCount: Math.floor(
-      nonNegativeFiniteOrDefault(options.particleCount, DEFAULT_PARTICLE_COUNT),
+      nonNegativeFiniteOrDefault(raw.particleCount, DEFAULT_PARTICLE_COUNT),
     ),
-    colors: normalizeColors(options.colors),
+    colors: normalizeColors(raw.colors),
     physics: {
-      gravity: finiteOrDefault(options.gravity, DEFAULT_GRAVITY),
-      wind: finiteOrDefault(options.wind, DEFAULT_WIND),
-      drag: nonNegativeFiniteOrDefault(options.drag, DEFAULT_DRAG),
+      gravity: finiteOrDefault(raw.gravity, DEFAULT_GRAVITY),
+      wind: finiteOrDefault(raw.wind, DEFAULT_WIND),
+      drag: nonNegativeFiniteOrDefault(raw.drag, DEFAULT_DRAG),
     },
     respectReducedMotion:
-      typeof options.respectReducedMotion === 'boolean'
-        ? options.respectReducedMotion
+      typeof raw.respectReducedMotion === 'boolean'
+        ? raw.respectReducedMotion
         : DEFAULT_RESPECT_REDUCED_MOTION,
   };
 }
 
 export function normalizeFireOptions(
-  options: FireOptions | undefined,
+  options: FireOptions | null | undefined,
   defaultParticleCount: number,
 ): NormalizedFireOptions {
   return {

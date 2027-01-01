@@ -18,6 +18,13 @@ const MAX_ROTATION_SPEED = 8;
 const MIN_SPEED_FACTOR = 0.55;
 const SPEED_JITTER_RANGE = 0.6;
 
+interface ContainerPositionState {
+  count: number;
+  previousPosition: string;
+}
+
+const managedContainerPositions = new WeakMap<HTMLElement, ContainerPositionState>();
+
 function noop(): void {}
 
 const NOOP_CONTROLLER: ConfettiController = {
@@ -29,6 +36,17 @@ const NOOP_CONTROLLER: ConfettiController = {
   destroy: noop,
 };
 
+function isElement(value: unknown): value is HTMLElement {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { nodeType?: unknown }).nodeType === 1 &&
+    typeof (value as { appendChild?: unknown }).appendChild === 'function' &&
+    typeof (value as { style?: unknown }).style === 'object' &&
+    (value as { style?: unknown }).style !== null
+  );
+}
+
 function getDevicePixelRatio(): number {
   const dpr = window.devicePixelRatio;
   return Number.isFinite(dpr) && dpr > 0 ? dpr : 1;
@@ -38,37 +56,64 @@ function nonNegativeFinite(value: number): number {
   return Number.isFinite(value) && value > 0 ? value : 0;
 }
 
-function readBounds(container: HTMLElement | undefined): SimulationBounds {
-  if (container === undefined) {
-    return {
-      width: nonNegativeFinite(window.innerWidth),
-      height: nonNegativeFinite(window.innerHeight),
-    };
-  }
-
-  const rect = container.getBoundingClientRect();
-  return {
-    width: nonNegativeFinite(rect.width || container.clientWidth),
-    height: nonNegativeFinite(rect.height || container.clientHeight),
-  };
-}
-
 function randomRange(min: number, max: number): number {
   return min + Math.random() * (max - min);
+}
+
+function acquireContainerPosition(container: HTMLElement): boolean {
+  const existing = managedContainerPositions.get(container);
+  if (existing !== undefined) {
+    existing.count++;
+    return true;
+  }
+
+  if (
+    typeof window.getComputedStyle === 'function' &&
+    window.getComputedStyle(container).position === 'static'
+  ) {
+    const previousPosition = container.style.position;
+    container.style.position = 'relative';
+    managedContainerPositions.set(container, { count: 1, previousPosition });
+    return true;
+  }
+
+  return false;
+}
+
+function releaseContainerPosition(container: HTMLElement): void {
+  const state = managedContainerPositions.get(container);
+  if (state === undefined) {
+    return;
+  }
+
+  state.count--;
+  if (state.count === 0) {
+    managedContainerPositions.delete(container);
+    container.style.position = state.previousPosition;
+  }
 }
 
 /**
  * Creates a canvas-backed confetti controller.
  * Safe to import and invoke in SSR environments (returns a no-op controller when `window`,
- * `document`, or a 2D canvas context is unavailable).
+ * `document`, a valid mount target, or a 2D canvas context is unavailable).
  */
-export function createConfetti(options?: ConfettiOptions): ConfettiController {
+export function createConfetti(options?: ConfettiOptions | null): ConfettiController {
   if (typeof window === 'undefined' || typeof document === 'undefined') {
     return NOOP_CONTROLLER;
   }
 
-  const config = normalizeConfettiOptions(options);
-  const mountTarget = config.container ?? document.body;
+  const rawContainer = options?.container;
+
+  let container: HTMLElement | undefined;
+  if (rawContainer !== undefined) {
+    if (!isElement(rawContainer)) {
+      return NOOP_CONTROLLER;
+    }
+    container = rawContainer;
+  }
+
+  const mountTarget = container ?? document.body;
   if (!mountTarget) {
     return NOOP_CONTROLLER;
   }
@@ -79,9 +124,13 @@ export function createConfetti(options?: ConfettiOptions): ConfettiController {
     return NOOP_CONTROLLER;
   }
 
+  const config = normalizeConfettiOptions(options);
+  const ownsContainerPosition =
+    container !== undefined ? acquireContainerPosition(container) : false;
+
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.pointerEvents = 'none';
-  canvas.style.position = config.container === undefined ? 'fixed' : 'absolute';
+  canvas.style.position = container === undefined ? 'fixed' : 'absolute';
   canvas.style.top = '0';
   canvas.style.left = '0';
   canvas.style.width = '100%';
@@ -108,8 +157,9 @@ export function createConfetti(options?: ConfettiOptions): ConfettiController {
     !destroyed && !userPaused && !hidden && !isMotionReduced() && pool.size > 0;
 
   const clearCanvas = (): void => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.clearRect(0, 0, bounds.width, bounds.height);
   };
 
   const render = (): void => {
@@ -172,15 +222,16 @@ export function createConfetti(options?: ConfettiOptions): ConfettiController {
       return;
     }
 
-    const nextBounds = readBounds(config.container);
+    const nextWidth = nonNegativeFinite(canvas.clientWidth);
+    const nextHeight = nonNegativeFinite(canvas.clientHeight);
     const nextDpr = getDevicePixelRatio();
-    const backingWidth = Math.round(nextBounds.width * nextDpr);
-    const backingHeight = Math.round(nextBounds.height * nextDpr);
+    const backingWidth = Math.round(nextWidth * nextDpr);
+    const backingHeight = Math.round(nextHeight * nextDpr);
     const resized =
       canvas.width !== backingWidth || canvas.height !== backingHeight || dpr !== nextDpr;
 
-    bounds.width = nextBounds.width;
-    bounds.height = nextBounds.height;
+    bounds.width = nextWidth;
+    bounds.height = nextHeight;
     dpr = nextDpr;
 
     if (resized) {
@@ -339,10 +390,6 @@ export function createConfetti(options?: ConfettiOptions): ConfettiController {
       resizeObserver = null;
     }
 
-    if (config.container === undefined) {
-      window.removeEventListener('resize', handleResize);
-    }
-
     document.removeEventListener('visibilitychange', handleVisibilityChange);
 
     if (reducedMotionQuery !== null) {
@@ -356,6 +403,10 @@ export function createConfetti(options?: ConfettiOptions): ConfettiController {
     }
 
     canvas.remove();
+
+    if (ownsContainerPosition && container !== undefined) {
+      releaseContainerPosition(container);
+    }
   };
 
   if (config.respectReducedMotion && typeof window.matchMedia === 'function') {
@@ -373,15 +424,8 @@ export function createConfetti(options?: ConfettiOptions): ConfettiController {
   watchDevicePixelRatio();
 
   if (typeof ResizeObserver !== 'undefined') {
-    const observedTarget = config.container ?? document.documentElement;
-    if (observedTarget) {
-      resizeObserver = new ResizeObserver(handleResize);
-      resizeObserver.observe(observedTarget);
-    }
-  }
-
-  if (config.container === undefined) {
-    window.addEventListener('resize', handleResize);
+    resizeObserver = new ResizeObserver(handleResize);
+    resizeObserver.observe(canvas);
   }
 
   document.addEventListener('visibilitychange', handleVisibilityChange);
