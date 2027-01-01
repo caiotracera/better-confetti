@@ -11,6 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/caiotracera/better-confetti/actions/workflows/ci.yml"><img src="https://github.com/caiotracera/better-confetti/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://www.npmjs.com/package/better-confetti"><img src="https://img.shields.io/npm/v/better-confetti?color=ff8a3c" alt="npm version"></a>
   <a href="./package.json"><img src="https://img.shields.io/badge/runtime_dependencies-0-3ecf6e" alt="0 runtime dependencies"></a>
   <a href="./tsconfig.json"><img src="https://img.shields.io/badge/TypeScript-strict-2f8cff?logo=typescript&logoColor=white" alt="TypeScript in strict mode"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/caiotracera/better-confetti?color=9b5cff" alt="MIT license"></a>
@@ -22,7 +23,7 @@
 | <img src="./.github/assets/burst.gif" alt="A burst of confetti opening and falling" width="280"> | <img src="./.github/assets/rain.gif" alt="Confetti raining from the top edge" width="280"> | <img src="./.github/assets/cannons.gif" alt="Two confetti cannons firing from the bottom corners" width="280"> |
 
 > [!NOTE]
-> better-confetti is in development and isn't on npm yet. The API can change before the first release. See [Try it now](#try-it-now).
+> better-confetti is in early development. The API can change between 0.x releases.
 
 ## Why another confetti library
 
@@ -33,6 +34,10 @@
 - **Safe on the server.** You can import and call it without a DOM.
 
 ## Quick start
+
+```sh
+npm install better-confetti
+```
 
 ```ts
 import { createConfetti } from 'better-confetti';
@@ -51,24 +56,6 @@ button.addEventListener('click', () => {
 ```
 
 Call `confetti.destroy()` when you no longer need it. It removes the canvas and every listener.
-
-### Try it now
-
-Until the first release, build the package from source:
-
-```sh
-git clone https://github.com/caiotracera/better-confetti.git
-cd better-confetti
-npm ci
-npm run build
-npm pack
-```
-
-Then install the generated file in your project:
-
-```sh
-npm install ../better-confetti/better-confetti-0.0.1.tgz
-```
 
 ## Recipes
 
@@ -198,7 +185,7 @@ A modal `<dialog>` always appears in front of viewport confetti, whatever its `z
 - [x] Circles, strips, stars, emoji, images and custom shapes
 - [ ] React component and hook
 - [ ] Playground
-- [ ] First npm release
+- [x] First npm release
 - [ ] Rendering in a Web Worker
 
 ## Contributing
