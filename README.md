@@ -118,7 +118,7 @@ export function Celebration() {
 
 ### `createConfetti(options?)`
 
-Every option is optional. Apart from `container`, an invalid value falls back to its default.
+Every option is optional. Apart from `container` and the color strings, an invalid value falls back to its default.
 
 | Option                 | Default   | Description                                                                                                                                       |
 | ---------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -126,7 +126,7 @@ Every option is optional. Apart from `container`, an invalid value falls back to
 | `mode`                 | `'burst'` | `'burst'` fires once on creation, `'manual'` waits for `fire()`, `'rain'` falls from the top edge and `'cannons'` shoots from the bottom corners. |
 | `particleCount`        | `80`      | Particles per burst. In `rain` and `cannons`, particles per second.                                                                               |
 | `duration`             | `3000`    | How long `rain` and `cannons` emit, in ms. `Infinity` emits until `clear()` or `destroy()`.                                                       |
-| `colors`               | 6 colors  | Array of CSS colors.                                                                                                                              |
+| `colors`               | 6 colors  | Array of CSS colors. A string that isn't a valid color draws black.                                                                               |
 | `gravity`              | `700`     | Downward acceleration, in px/s².                                                                                                                  |
 | `wind`                 | `0`       | Horizontal acceleration, in px/s². Positive values push to the right.                                                                             |
 | `drag`                 | `2.5`     | Air resistance, in 1/s. Higher values slow particles sooner.                                                                                      |
