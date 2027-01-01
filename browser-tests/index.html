@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>better-confetti browser tests</title>
+    <style>
+      body {
+        margin: 16px;
+        font: 16px/1.5 system-ui, sans-serif;
+      }
+      li.pass::marker {
+        content: "✅ ";
+      }
+      li.fail::marker {
+        content: "❌ ";
+      }
+    </style>
+  </head>
+  <body>
+    <h1 id="status">Running…</h1>
+    <ul id="results"></ul>
+    <script type="module" src="/browser-tests/tests.js"></script>
+  </body>
+</html>

@@ -1,0 +1,75 @@
+// Runs the browser tests in any browser that a command can open:
+//   node browser-tests/run.mjs firefox --headless {url}
+// Without a command, it prints the URL and waits for you to open it.
+import { spawn } from 'node:child_process';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { extname } from 'node:path';
+
+const TIMEOUT = 5 * 60_000;
+const root = new URL('../', import.meta.url);
+const output = new URL('browser-tests/output/', root);
+const types = { '.html': 'text/html', '.js': 'text/javascript' };
+const command = process.argv.slice(2);
+
+async function finish(body) {
+  const { userAgent, dpr, results, images } = JSON.parse(body);
+  await mkdir(output, { recursive: true });
+  for (const [name, url] of Object.entries(images)) {
+    const file = new URL(`${name.replace(/\W+/g, '-')}.png`, output);
+    await writeFile(file, Buffer.from(url.split(',')[1], 'base64'));
+  }
+
+  console.log(`${userAgent}\nPixel ratio: ${dpr}\n`);
+  for (const { name, ok, detail } of results) {
+    console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? `: ${detail}` : ''}`);
+  }
+  return results.length > 0 && results.every((result) => result.ok) ? 0 : 1;
+}
+
+const server = createServer(async (request, response) => {
+  if (request.method === 'POST') {
+    const chunks = [];
+    for await (const chunk of request) {
+      chunks.push(chunk);
+    }
+    response.end();
+    exit(await finish(Buffer.concat(chunks).toString()));
+    return;
+  }
+
+  const { pathname } = new URL(request.url, 'http://localhost');
+  const path = pathname === '/' ? '/browser-tests/index.html' : pathname;
+  const isPublic = /^\/(dist|browser-tests)\/[\w./-]+$/.test(path);
+  const content = isPublic ? await readFile(new URL(`.${path}`, root)).catch(() => null) : null;
+  response.writeHead(content === null ? 404 : 200, {
+    'content-type': types[extname(path)] ?? 'application/octet-stream',
+  });
+  response.end(content ?? '');
+});
+
+let browser;
+function exit(code) {
+  browser?.kill();
+  process.exit(code);
+}
+
+// The port is fixed so that `adb reverse` can map it
+server.listen(Number(process.env.PORT ?? 4173), '127.0.0.1', () => {
+  const url = `http://localhost:${server.address().port}/`;
+  if (command.length === 0) {
+    console.log(`Open ${url}`);
+    return;
+  }
+
+  const [file, ...args] = command.map((part) => part.replace('{url}', url));
+  browser = spawn(file, args, { stdio: 'inherit' });
+  browser.on('error', (error) => {
+    console.error(error.message);
+    exit(1);
+  });
+  setTimeout(() => {
+    console.error('The browser never reported back.');
+    exit(1);
+  }, TIMEOUT);
+});
