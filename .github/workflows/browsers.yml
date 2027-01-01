@@ -1,0 +1,133 @@
+name: Browsers
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: browsers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Chrome on Linux
+            os: ubuntu-latest
+            command: google-chrome --headless=new --user-data-dir=profile --no-first-run --remote-debugging-port=0 {url}
+          - name: Firefox on Linux
+            os: ubuntu-latest
+            command: firefox --headless {url}
+          - name: Edge on Windows
+            os: windows-latest
+            command: '"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --user-data-dir=profile --no-first-run --remote-debugging-port=0 {url}'
+          - name: Firefox on Windows
+            os: windows-latest
+            command: '"C:/Program Files/Mozilla Firefox/firefox.exe" --headless {url}'
+          - name: Safari on macOS
+            os: macos-latest
+            command: open -a Safari {url}
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node browser-tests/run.mjs ${{ matrix.command }}
+        shell: bash
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.name }}
+          path: browser-tests/output
+
+  ios:
+    name: Safari on iPhone simulator
+    runs-on: macos-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Run in the simulator
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 iPhone | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl bootstatus "$device" -b
+          node browser-tests/run.mjs xcrun simctl openurl "$device" {url}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Safari on iPhone simulator
+          path: browser-tests/output
+
+  android:
+    name: Chrome on Android emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          # The flags file skips Chrome's welcome screen
+          script: |
+            adb reverse tcp:4173 tcp:4173
+            adb shell "echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line"
+            adb shell am set-debug-app --persistent com.android.chrome
+            node browser-tests/run.mjs adb shell am start -a android.intent.action.VIEW -d {url} com.android.chrome
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Chrome on Android emulator
+          path: browser-tests/output
+
+  node:
+    name: Older Node versions
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Import and require the package
+        run: |
+          for version in 20.19 22 24; do
+            npx --yes "node@$version" --input-type=module -e 'import { createConfetti } from "better-confetti"; createConfetti().fire()'
+            npx --yes "node@$version" --input-type=commonjs -e 'require("better-confetti").createConfetti().fire()'
+          done
