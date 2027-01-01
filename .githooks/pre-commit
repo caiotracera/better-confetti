@@ -1,7 +1,10 @@
 #!/bin/sh
 # Formats staged files with Biome, or only checks them when fixing could touch
 # work that isn't part of this commit.
-staged=$(git -c core.quotePath=false diff --cached --name-only --diff-filter=ACMR)
+# Git quotes accented names by default, and Biome's --staged can't read them
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
 [ -n "$staged" ] || exit 0
 
 # `git commit <file>` uses a temporary index, so a fix there would be lost
