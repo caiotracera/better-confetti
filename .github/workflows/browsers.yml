@@ -29,7 +29,7 @@ jobs:
             command: firefox --headless {url}
           - name: Edge on Windows
             os: windows-latest
-            command: '"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --user-data-dir=profile --no-first-run --remote-debugging-port=0 {url}'
+            command: '"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe" --headless=new --force-device-scale-factor=2 --user-data-dir=profile --no-first-run --remote-debugging-port=0 {url}'
           - name: Firefox on Windows
             os: windows-latest
             command: '"C:/Program Files/Mozilla Firefox/firefox.exe" --headless {url}'
@@ -100,7 +100,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
+      - uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: 34
           target: google_apis

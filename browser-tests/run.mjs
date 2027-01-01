@@ -7,6 +7,9 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 
 const TIMEOUT = 5 * 60_000;
+// Fixed so that `adb reverse` can map it
+const PORT = 4173;
+const url = `http://localhost:${PORT}/`;
 const root = new URL('../', import.meta.url);
 const output = new URL('browser-tests/output/', root);
 const types = { '.html': 'text/html', '.js': 'text/javascript' };
@@ -29,6 +32,11 @@ async function finish(body) {
 
 const server = createServer(async (request, response) => {
   if (request.method === 'POST') {
+    // Any other page open on this machine could send a fake result
+    if (request.url !== '/report' || request.headers.origin !== new URL(url).origin) {
+      response.writeHead(403).end();
+      return;
+    }
     const chunks = [];
     for await (const chunk of request) {
       chunks.push(chunk);
@@ -38,9 +46,8 @@ const server = createServer(async (request, response) => {
     return;
   }
 
-  const { pathname } = new URL(request.url, 'http://localhost');
-  const path = pathname === '/' ? '/browser-tests/index.html' : pathname;
-  const isPublic = /^\/(dist|browser-tests)\/[\w./-]+$/.test(path);
+  const path = request.url === '/' ? '/browser-tests/index.html' : request.url;
+  const isPublic = /^\/(dist|browser-tests)\/[\w-]+(\.[\w-]+)+$/.test(path);
   const content = isPublic ? await readFile(new URL(`.${path}`, root)).catch(() => null) : null;
   response.writeHead(content === null ? 404 : 200, {
     'content-type': types[extname(path)] ?? 'application/octet-stream',
@@ -54,9 +61,7 @@ function exit(code) {
   process.exit(code);
 }
 
-// The port is fixed so that `adb reverse` can map it
-server.listen(Number(process.env.PORT ?? 4173), '127.0.0.1', () => {
-  const url = `http://localhost:${server.address().port}/`;
+server.listen(PORT, '127.0.0.1', () => {
   if (command.length === 0) {
     console.log(`Open ${url}`);
     return;

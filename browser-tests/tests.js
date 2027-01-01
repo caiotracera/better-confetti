@@ -111,44 +111,120 @@ const loaded = new Image();
 loaded.src = source.toDataURL();
 await loaded.decode();
 
+/** Size in CSS pixels, area and colors of everything on the canvas. */
+function measure(canvas) {
+  const { width, height } = canvas;
+  const { data } = canvas.getContext('2d').getImageData(0, 0, width, height);
+  let [left, top, right, bottom] = [width, height, 0, 0];
+  let [area, solid, red] = [0, 0, 0];
+  for (let i = 0; i < data.length; i += 4) {
+    const [r, g, b, alpha] = data.subarray(i, i + 4);
+    if (alpha > 0) {
+      const x = (i / 4) % width;
+      const y = Math.floor(i / 4 / width);
+      left = Math.min(left, x);
+      right = Math.max(right, x + 1);
+      top = Math.min(top, y);
+      bottom = Math.max(bottom, y + 1);
+      area += alpha / 255;
+    }
+    if (alpha > 200) {
+      solid++;
+      red += r > 200 && g < 60 && b < 60 ? 1 : 0;
+    }
+  }
+  return {
+    width: (right - left) / devicePixelRatio,
+    height: (bottom - top) / devicePixelRatio,
+    area: area / devicePixelRatio ** 2,
+    red: solid > 0 ? red / solid : 0,
+  };
+}
+
+/** Draws one red particle of size 13, upright and still, and measures it. */
+async function measureOne({ container, create }, options) {
+  const { random } = Math;
+  Math.random = () => 0.9999;
+  try {
+    create({
+      mode: 'manual',
+      colors: ['#ff0000'],
+      gravity: 0,
+      rotationRange: 0,
+      rotationSpeed: 0,
+      ...options,
+    }).fire({ particleCount: 1, speed: 0, origin: { x: 0.5, y: 0.5 } });
+  } finally {
+    Math.random = random;
+  }
+  const canvas = container.querySelector('canvas');
+  await until(() => paintedPixels(canvas) > 0, 'nothing was painted');
+  return measure(canvas);
+}
+
+function assertDrawing(actual, { width, height, area, red }) {
+  const close = (a, b, tolerance) => Math.abs(a - b) <= tolerance;
+  const matches =
+    // Soft edges add up to a pixel on each side
+    close(actual.width, width, 2) &&
+    close(actual.height, height, 2) &&
+    (area === undefined || close(actual.area, area, area * 0.1)) &&
+    (red ? actual.red > 0.95 : actual.red < 0.5);
+  const show = (values) => JSON.stringify(values, (_, v) => (v?.toFixed ? +v.toFixed(2) : v));
+  assert(matches, `got ${show(actual)}, expected ${show({ width, height, area, red })}`);
+}
+
+const SIZE = 13;
+const rect = { width: SIZE, height: SIZE * 0.55, area: SIZE ** 2 * 0.55, red: true };
+const image = { width: SIZE * 2, height: SIZE, area: SIZE ** 2 * 2, red: false };
 const shapes = {
-  rect: 'rect',
-  circle: 'circle',
-  strip: 'strip',
-  star: 'star',
-  text: { text: 'WOW' },
-  emoji: { text: '🎉' },
-  'image URL': { image: source.toDataURL() },
-  'image element': { image: loaded },
-  'canvas element': { image: source },
-  ImageBitmap: { image: await createImageBitmap(source) },
-  'broken image': { image: '/missing.png' },
+  rect: ['rect', rect],
+  circle: [
+    'circle',
+    { width: SIZE * 0.8, height: SIZE * 0.8, area: Math.PI * (SIZE * 0.4) ** 2, red: true },
+  ],
+  strip: ['strip', { width: SIZE * 1.6, height: SIZE * 0.3, area: SIZE ** 2 * 0.48, red: true }],
+  star: ['star', { width: SIZE * 1.14, height: SIZE * 1.085, area: SIZE ** 2 * 0.476, red: true }],
+  text: [{ text: 'WOW' }],
+  emoji: [{ text: '🎉' }],
+  'image URL': [{ image: source.toDataURL() }, image],
+  'image element': [{ image: loaded }, image],
+  'canvas element': [{ image: source }, image],
+  ImageBitmap: [{ image: await createImageBitmap(source) }, image],
+  'broken image': [{ image: 'data:image/png;base64,AAAA' }, rect],
 };
 
-for (const [name, shape] of Object.entries(shapes)) {
-  await test(`draws ${name}`, async ({ container, create }) => {
+for (const [name, [shape, expected]] of Object.entries(shapes)) {
+  await test(`draws ${name}`, async (context) => {
+    const drawing = await measureOne(context, { shapes: [shape] });
+    if (expected) {
+      assertDrawing(drawing, expected);
+    } else {
+      // Fonts differ, so only check that it is bigger than paper, and whose color it has
+      const isText = name === 'text';
+      const ok = drawing.width > (isText ? 40 : 18) && drawing.red > 0.95 === isText;
+      assert(ok, JSON.stringify(drawing));
+    }
+
+    context.container.replaceChildren();
     // Slow enough to stay inside the container for the picture
-    create({ mode: 'manual', shapes: [shape], particleCount: 40 }).fire({
-      origin: { y: 0.9 },
-      speed: 350,
-    });
-    const canvas = container.querySelector('canvas');
-    await until(() => paintedPixels(canvas) > 100, 'nothing was painted');
+    const options = { mode: 'manual', shapes: [shape], particleCount: 40 };
+    context.create(options).fire({ origin: { y: 0.9 }, speed: 350 });
+    const canvas = context.container.querySelector('canvas');
+    await until(() => paintedPixels(canvas) > 100, 'the burst was not painted');
     await sleep(250);
     images[name] = canvas.toDataURL();
   });
 }
 
-await test('draws with drawShape', async ({ container, create }) => {
-  create({
+await test('draws with drawShape', async (context) => {
+  const drawing = await measureOne(context, {
     drawShape: (ctx, { size, progress }) => {
-      ctx.globalAlpha = 1 - progress;
-      ctx.beginPath();
-      ctx.arc(0, 0, size / 2, 0, Math.PI * 2);
-      ctx.fill();
+      assert(progress >= 0 && progress <= 1, `progress is ${progress}`);
+      ctx.fillRect(-size * 2, -size / 2, size * 4, size);
     },
   });
-  await until(() => paintedPixels(container.querySelector('canvas')) > 100, 'nothing was painted');
+  assertDrawing(drawing, { width: SIZE * 4, height: SIZE, area: SIZE ** 2 * 4, red: true });
 });
 
 for (const mode of ['burst', 'rain', 'cannons']) {
@@ -217,8 +293,11 @@ await test('draws nothing with reduced motion', async ({ container, create }) =>
   try {
     let completed = 0;
     create({ respectReducedMotion: true, onComplete: () => completed++ });
+    for (let i = 0; i < 10; i++) {
+      await frame();
+      assert(paintedPixels(container.querySelector('canvas')) === 0, 'something was painted');
+    }
     await until(() => completed === 1, 'onComplete was not called');
-    assert(paintedPixels(container.querySelector('canvas')) === 0, 'something was painted');
   } finally {
     window.matchMedia = original;
   }
