@@ -68,7 +68,7 @@ export class ParticlePool {
    * Advances every active particle by clamped `dt` and removes expired or out-of-bounds
    * particles in a single pass without skipping swapped-in particles.
    */
-  step(dt: number, physics: Readonly<PhysicsConfig>, bounds?: Readonly<SimulationBounds>): void {
+  step(dt: number, physics: Readonly<PhysicsConfig>, bounds: Readonly<SimulationBounds>): void {
     const safeDt = clampDeltaTime(dt);
     if (safeDt === 0) {
       return;

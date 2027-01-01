@@ -9,6 +9,8 @@ import {
 import { MAX_DELTA_TIME, type PhysicsConfig } from '@/physics';
 import { ParticlePool } from '@/pool';
 
+const LARGE_BOUNDS: SimulationBounds = { width: 10_000, height: 10_000 };
+
 function createInit(overrides: Partial<ParticleInit> = {}): ParticleInit {
   return {
     x: 100,
@@ -36,7 +38,7 @@ function simulateSeconds(
   const dt = durationSeconds / steps;
 
   for (let i = 0; i < steps; i++) {
-    pool.step(dt, physics);
+    pool.step(dt, physics, LARGE_BOUNDS);
   }
 
   return particle;
@@ -163,10 +165,10 @@ describe('physics simulation via ParticlePool.step', () => {
     const unchanged = unchangedPool.spawn(createInit());
     const snapshot = { ...unchanged };
 
-    unchangedPool.step(-0.5, physics);
-    unchangedPool.step(-Infinity, physics);
-    unchangedPool.step(Number.NaN, physics);
-    unchangedPool.step(0, physics);
+    unchangedPool.step(-0.5, physics, LARGE_BOUNDS);
+    unchangedPool.step(-Infinity, physics, LARGE_BOUNDS);
+    unchangedPool.step(Number.NaN, physics, LARGE_BOUNDS);
+    unchangedPool.step(0, physics, LARGE_BOUNDS);
 
     expect(unchangedPool.size).toBe(1);
     expect(unchanged).toEqual(snapshot);
@@ -177,8 +179,8 @@ describe('physics simulation via ParticlePool.step', () => {
     const referencePool = new ParticlePool();
     const reference = referencePool.spawn(createInit({ lifetime: 2 }));
 
-    clampedPool.step(5, physics);
-    referencePool.step(MAX_DELTA_TIME, physics);
+    clampedPool.step(5, physics, LARGE_BOUNDS);
+    referencePool.step(MAX_DELTA_TIME, physics, LARGE_BOUNDS);
 
     expect(clampedPool.size).toBe(1);
     expect(clamped.x).toBeCloseTo(reference.x, 12);
@@ -188,8 +190,8 @@ describe('physics simulation via ParticlePool.step', () => {
     expect(clamped.rotation).toBeCloseTo(reference.rotation, 12);
     expect(clamped.age).toBeCloseTo(MAX_DELTA_TIME, 12);
 
-    clampedPool.step(Infinity, physics);
-    referencePool.step(MAX_DELTA_TIME, physics);
+    clampedPool.step(Infinity, physics, LARGE_BOUNDS);
+    referencePool.step(MAX_DELTA_TIME, physics, LARGE_BOUNDS);
 
     expect(clampedPool.size).toBe(1);
     expect(clamped.age).toBeCloseTo(MAX_DELTA_TIME * 2, 12);
