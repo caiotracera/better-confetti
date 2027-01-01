@@ -1,0 +1,42 @@
+#!/bin/sh
+# Formats staged files with Biome, or only checks them when fixing could touch
+# work that isn't part of this commit.
+# Git quotes accented names by default, and Biome's --staged can't read them
+export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false
+
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+[ -n "$staged" ] || exit 0
+
+# `git commit <file>` uses a temporary index, so a fix there would be lost
+case "$GIT_INDEX_FILE" in *next-index*) partial=1 ;; esac
+git diff --quiet || partial=1
+
+if [ -z "$partial" ]; then
+  npx --no-install biome check --write --staged --no-errors-on-unmatched || exit 1
+  git add --update
+  if git diff --cached --quiet; then
+    echo 'Nothing left to commit after formatting.' >&2
+    exit 1
+  fi
+  exit 0
+fi
+
+# Check the staged content, not the working copy. Biome doesn't report lint errors
+# that it can't fix when reading stdin, so CI catches those.
+fixed=$(mktemp) || exit 1
+trap 'rm -f "$fixed"' EXIT
+echo "$staged" | {
+  failed=0
+  while IFS= read -r file; do
+    case "$file" in *.ts | *.tsx | *.js | *.mjs | *.json | *.md | *.css | *.html | *.svg) ;; *) continue ;; esac
+    git show ":$file" | npx --no-install biome check --write --stdin-file-path="$file" >"$fixed" 2>/dev/null &&
+      [ "$(git hash-object --no-filters "$fixed")" = "$(git rev-parse ":$file")" ] || {
+      echo "Needs formatting: $file" >&2
+      failed=1
+    }
+  done
+  exit $failed
+} || {
+  echo 'Run "npm run lint:fix", stage the result and commit again.' >&2
+  exit 1
+}
