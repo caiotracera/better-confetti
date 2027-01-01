@@ -85,9 +85,8 @@ class FakeResizeObserver {
   disconnect(): void {}
 }
 
-async function flushMicrotasks(): Promise<void> {
-  await Promise.resolve();
-  await Promise.resolve();
+async function flushTasks(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe('emission modes and onComplete', () => {
@@ -519,7 +518,7 @@ describe('emission modes and onComplete', () => {
 
     // fire({ particleCount: 0 }) during an active cycle does NOT prematurely call onComplete
     confetti.fire({ particleCount: 0 });
-    await flushMicrotasks();
+    await flushTasks();
     expect(onComplete).not.toHaveBeenCalled();
 
     let steps = 0;
@@ -606,8 +605,8 @@ describe('emission modes and onComplete', () => {
     confetti.destroy();
   });
 
-  it('calls onComplete asynchronously via queueMicrotask for reduced motion and zero-emission cycles, and cancels if cleared/destroyed first', async () => {
-    // 1. Reduced motion at creation: burst/rain/cannons complete via microtask; manual does not
+  it('calls onComplete asynchronously for reduced motion and zero-emission cycles, and cancels if cleared/destroyed first', async () => {
+    // 1. Reduced motion at creation: burst/rain/cannons complete asynchronously; manual does not
     reducedMotionMatches = true;
 
     const syncChecks: string[] = [];
@@ -622,7 +621,7 @@ describe('emission modes and onComplete', () => {
     expect(syncChecks).toEqual([]); // Must NOT be called synchronously during createConfetti
     expect(rafQueue.size).toBe(0);
     expect(fakeCtx?.fillRect).not.toHaveBeenCalled();
-    await flushMicrotasks();
+    await flushTasks();
     expect(syncChecks).toEqual(['burst']);
 
     const onRainComplete = vi.fn();
@@ -634,30 +633,45 @@ describe('emission modes and onComplete', () => {
 
     expect(onRainComplete).not.toHaveBeenCalled();
     expect(onCannonsComplete).not.toHaveBeenCalled();
-    await flushMicrotasks();
+    await flushTasks();
     expect(onRainComplete).toHaveBeenCalledTimes(1);
     expect(onCannonsComplete).toHaveBeenCalledTimes(1);
     expect(onManualComplete).not.toHaveBeenCalled();
 
-    // Every fire() under reduced motion schedules onComplete via microtask
+    // Every fire() under reduced motion schedules onComplete asynchronously
     manual.fire();
     manual.fire();
     expect(onManualComplete).not.toHaveBeenCalled();
-    await flushMicrotasks();
+    await flushTasks();
     expect(onManualComplete).toHaveBeenCalledTimes(2);
 
-    // clear() or destroy() before microtask cancels pending onComplete
+    // Firing again from onComplete yields to other tasks instead of freezing the page
+    let refires = 0;
+    const looping = spawnController({
+      mode: 'manual',
+      onComplete: () => {
+        if (++refires < 1000) {
+          looping.fire();
+        }
+      },
+    });
+    looping.fire();
+    await flushTasks();
+    expect(refires).toBeLessThan(5);
+    looping.destroy();
+
+    // clear() or destroy() before the pending task cancels pending onComplete
     const cancelledByClear = vi.fn();
     const c1 = spawnController({ mode: 'rain', onComplete: cancelledByClear });
     c1.clear();
     const cancelledByDestroy = vi.fn();
     const c2 = spawnController({ mode: 'burst', onComplete: cancelledByDestroy });
     c2.destroy();
-    await flushMicrotasks();
+    await flushTasks();
     expect(cancelledByClear).not.toHaveBeenCalled();
     expect(cancelledByDestroy).not.toHaveBeenCalled();
 
-    // 2. Reduced motion turned ON mid-animation clears particles and calls onComplete via microtask
+    // 2. Reduced motion turned ON mid-animation clears particles and calls onComplete asynchronously
     reducedMotionMatches = false;
     mediaQueries.clear();
     const onMidReduced = vi.fn();
@@ -669,13 +683,13 @@ describe('emission modes and onComplete', () => {
     getMediaQuery('(prefers-reduced-motion: reduce)').dispatchChange(true);
     expect(rafQueue.size).toBe(0);
     expect(onMidReduced).not.toHaveBeenCalled();
-    await flushMicrotasks();
+    await flushTasks();
     expect(onMidReduced).toHaveBeenCalledTimes(1);
 
     // Turning reduced motion ON while idle must NOT trigger onComplete
     getMediaQuery('(prefers-reduced-motion: reduce)').dispatchChange(false);
     getMediaQuery('(prefers-reduced-motion: reduce)').dispatchChange(true);
-    await flushMicrotasks();
+    await flushTasks();
     expect(onMidReduced).toHaveBeenCalledTimes(1);
     running.destroy();
 
@@ -704,7 +718,7 @@ describe('emission modes and onComplete', () => {
     expect(zeroRainRate).not.toHaveBeenCalled();
     expect(zeroManualFire).not.toHaveBeenCalled();
 
-    await flushMicrotasks();
+    await flushTasks();
     expect(zeroBurst).toHaveBeenCalledTimes(1);
     expect(zeroRainDuration).toHaveBeenCalledTimes(1);
     expect(zeroRainRate).toHaveBeenCalledTimes(1);
@@ -841,18 +855,18 @@ describe('emission modes and onComplete', () => {
       onComplete: onNullContext,
     });
 
-    await flushMicrotasks();
+    await flushTasks();
     expect(onInvalidContainer).not.toHaveBeenCalled();
     expect(onNullContext).not.toHaveBeenCalled();
 
-    // Non-function onComplete is ignored without throwing (both microtask and natural tick completion)
+    // Non-function onComplete is ignored without throwing (both immediate and natural tick completion)
     fakeCtx = createFakeContext2D();
     const badCallback = spawnController({
       mode: 'burst',
       particleCount: 0,
       onComplete: 'not-a-function' as unknown as () => void,
     });
-    await expect(flushMicrotasks()).resolves.toBeUndefined();
+    await expect(flushTasks()).resolves.toBeUndefined();
     badCallback.destroy();
 
     const badNaturalCallback = spawnController({

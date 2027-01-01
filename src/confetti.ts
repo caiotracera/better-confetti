@@ -192,13 +192,14 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
     }
 
     const token = cycleToken;
-    queueMicrotask(() => {
+    // A task, not a microtask: an `onComplete` that fires again must not starve the event loop
+    setTimeout(() => {
       if (destroyed || token !== cycleToken) {
         return;
       }
 
       config.onComplete?.();
-    });
+    }, 0);
   };
 
   const clearCanvas = (): void => {

@@ -20,7 +20,7 @@ describe('SSR safety', () => {
       controller.destroy();
     }).not.toThrow();
 
-    await Promise.resolve();
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onComplete).not.toHaveBeenCalled();
   });
 });
