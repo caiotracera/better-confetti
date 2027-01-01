@@ -67,8 +67,7 @@ async function test(name, run) {
   results.push(result);
 
   const item = document.createElement('li');
-  item.className = result.ok ? 'pass' : 'fail';
-  item.textContent = result.detail ? `${name}: ${result.detail}` : name;
+  item.textContent = `${result.ok ? '✅' : '❌'} ${name}${result.detail ? `: ${result.detail}` : ''}`;
   document.querySelector('#results').append(item);
 }
 
@@ -101,7 +100,11 @@ const shapes = {
 
 for (const [name, shape] of Object.entries(shapes)) {
   await test(`draws ${name}`, async ({ container, create }) => {
-    create({ shapes: [shape], particleCount: 40, origin: { y: 0.9 } });
+    // Slow enough to stay inside the container for the picture
+    create({ mode: 'manual', shapes: [shape], particleCount: 40 }).fire({
+      origin: { y: 0.9 },
+      speed: 350,
+    });
     const canvas = container.querySelector('canvas');
     await until(() => paintedPixels(canvas) > 100, 'nothing was painted');
     await sleep(250);
