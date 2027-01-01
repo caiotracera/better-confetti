@@ -262,7 +262,9 @@ describe('shapes', () => {
 
   it('restores the context when drawShape throws and keeps the controller usable', () => {
     let broken = true;
+    const onComplete = vi.fn();
     const confetti = spawn({
+      onComplete,
       drawShape: () => {
         if (broken) {
           throw new Error('boom');
@@ -271,12 +273,74 @@ describe('shapes', () => {
     });
     expect(() => step(16)).toThrow('boom');
     expect(main().restore).toHaveBeenCalledTimes(main().save.mock.calls.length);
-    expect(frames).toHaveLength(0);
+    expect(frames).toHaveLength(1);
 
     broken = false;
-    confetti.reset();
-    expect(frames).toHaveLength(1);
     expect(() => step(16)).not.toThrow();
+
+    // Still broken until the end: the cycle completes anyway
+    broken = true;
+    confetti.reset();
+    for (let i = 0; i < 100 && frames.length > 0; i++) {
+      try {
+        step(50);
+      } catch {}
+    }
+    expect(frames).toHaveLength(0);
+    expect(onComplete).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a single animation loop when drawShape fires or resets', () => {
+    let action: 'fire' | 'reset' | undefined = 'fire';
+    const confetti: ConfettiController = spawn({
+      drawShape: () => {
+        const next = action;
+        action = undefined;
+        if (next !== undefined) {
+          confetti[next]();
+        }
+      },
+    });
+    step(16);
+    expect(frames).toHaveLength(1);
+    action = 'reset';
+    step(16);
+    expect(frames).toHaveLength(1);
+  });
+
+  it('ignores images that are neither a URL nor a drawable element', () => {
+    const invalid = [5, true, { src: '/a.png', width: 1, height: 1 }, document.createElement('p')];
+    for (const image of invalid) {
+      contexts = [];
+      spawn({ shapes: [{ image }] as never });
+      expect(() => step(16)).not.toThrow();
+      expect(main().fillRect).toHaveBeenLastCalledWith(-5, -2.75, 10, 5.5);
+    }
+
+    contexts = [];
+    const source = document.createElement('canvas');
+    spawn({ shapes: [{ image: source }] });
+    step(16);
+    expect(main().drawImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps wide text alive until it is fully outside', () => {
+    const drawnFrames = (width: number): number => {
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockImplementation(() => {
+        const ctx = createFakeContext();
+        ctx.measureText.mockReturnValue({ width });
+        contexts.push(ctx);
+        return ctx as never;
+      });
+      contexts = [];
+      const confetti = spawn({ mode: 'manual', shapes: [{ text: 'A' }] });
+      confetti.fire({ origin: { x: 1 }, angle: 0, spread: 0, speed: 100 });
+      for (let i = 0; i < 40 && frames.length > 0; i++) {
+        step(50);
+      }
+      return main().drawImage.mock.calls.length;
+    };
+    expect(drawnFrames(950)).toBeGreaterThan(drawnFrames(50) + 10);
   });
 
   it('applies rotationRange around upright and limits spin to rotationSpeed', () => {
@@ -297,15 +361,17 @@ describe('shapes', () => {
     expect(high[1]).toBeCloseTo(35, 4);
     expect(angles(0, { rotationRange: 0, rotationSpeed: 0 }).map(Math.abs)).toEqual([0, 0]);
 
-    const fallback = angles(0, { rotationRange: -1, rotationSpeed: Number.NaN });
-    expect(fallback[0]).toBeCloseTo(-180, 9);
-    expect(fallback[1]).toBeCloseTo(-202.5, 9);
+    for (const rotationSpeed of [Number.NaN, -1]) {
+      const fallback = angles(0, { rotationRange: -1, rotationSpeed });
+      expect(fallback[0]).toBeCloseTo(-180, 9);
+      expect(fallback[1]).toBeCloseTo(-202.5, 9);
+    }
   });
 
   it('starts rain text fully above the top edge', () => {
     spawn({ mode: 'rain', particleCount: 20, duration: 50, shapes: [{ text: 'A' }] });
     step(16);
     step(50);
-    expect(main().translate.mock.calls[0]?.[1]).toBe(-20);
+    expect(main().translate.mock.calls[0]?.[1]).toBeCloseTo(-20 * Math.hypot(0.75, 0.75), 9);
   });
 });

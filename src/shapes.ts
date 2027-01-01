@@ -28,6 +28,25 @@ export function shapeSizeFactor(shape: ConfettiShape | undefined): number {
   return typeof shape === 'object' ? SPRITE_SIZE_FACTOR : 1;
 }
 
+/** Text width in ems, with room for glyph overflow. */
+function measureTextWidth(ctx: CanvasRenderingContext2D, text: string): number {
+  ctx.save();
+  ctx.font = '100px sans-serif';
+  const width = ctx.measureText(text).width / 100 + TEXT_LINE_HEIGHT - 1;
+  ctx.restore();
+  return width;
+}
+
+/** Farthest a shape reaches from its center at any rotation, relative to the particle size. */
+export function shapeMarginFactor(
+  ctx: CanvasRenderingContext2D,
+  shape: ConfettiShape | undefined,
+): number {
+  return typeof shape === 'object' && 'text' in shape
+    ? Math.max(1, Math.hypot(measureTextWidth(ctx, shape.text), TEXT_LINE_HEIGHT) / 2)
+    : 1;
+}
+
 function createSprite(
   width: number,
   height: number,
@@ -53,11 +72,7 @@ function createTextSprite(
   color: string,
   dpr: number,
 ): Sprite | null {
-  measureCtx.save();
-  measureCtx.font = '100px sans-serif';
-  const width = measureCtx.measureText(text).width / 100 + TEXT_LINE_HEIGHT - 1;
-  measureCtx.restore();
-
+  const width = measureTextWidth(measureCtx, text);
   return createSprite(width, TEXT_LINE_HEIGHT, dpr, (ctx, em, canvas) => {
     ctx.font = `${em}px sans-serif`;
     ctx.textAlign = 'center';
@@ -133,7 +148,8 @@ export function createShapeRenderer(
     }
     return typeof shape.image === 'string' ? loadImage(shape.image) : shape.image;
   });
-  const sprites = new Map<string, Sprite | null>();
+  /** One map per shape, keyed by color; images use a single empty key. */
+  const sprites = shapes.map(() => new Map<string, Sprite | null>());
   let spriteDpr = 0;
 
   const drawRect = (size: number): void => {
@@ -141,13 +157,7 @@ export function createShapeRenderer(
     ctx.fillRect(-size * 0.5, -height * 0.5, size, height);
   };
 
-  const drawSprite = (key: string, size: number, create: () => Sprite | null): void => {
-    let sprite = sprites.get(key);
-    if (sprite === undefined) {
-      sprite = create();
-      sprites.set(key, sprite);
-    }
-
+  const drawSprite = (sprite: Sprite | null, size: number): void => {
     if (sprite === null) {
       drawRect(size / SPRITE_SIZE_FACTOR);
       return;
@@ -160,7 +170,9 @@ export function createShapeRenderer(
 
   return (particle, dpr) => {
     if (dpr !== spriteDpr) {
-      sprites.clear();
+      for (const cache of sprites) {
+        cache.clear();
+      }
       spriteDpr = dpr;
     }
 
@@ -178,14 +190,22 @@ export function createShapeRenderer(
     } else if (shape === 'star') {
       drawStar(ctx, size);
     } else if (typeof shape === 'object' && 'text' in shape) {
-      drawSprite(`${shapeIndex}|${color}`, size, () =>
-        createTextSprite(ctx, shape.text, color, dpr),
-      );
+      let sprite = sprites[shapeIndex]?.get(color);
+      if (sprite === undefined) {
+        sprite = createTextSprite(ctx, shape.text, color, dpr);
+        sprites[shapeIndex]?.set(color, sprite);
+      }
+      drawSprite(sprite, size);
     } else if (typeof shape === 'object') {
       const image = images[shapeIndex];
       // Nothing to draw until the image loads; a failed one is `complete` with no size
       if (image !== undefined && !('complete' in image && !image.complete)) {
-        drawSprite(`${shapeIndex}`, size, () => createImageSprite(image, dpr));
+        let sprite = sprites[shapeIndex]?.get('');
+        if (sprite === undefined) {
+          sprite = createImageSprite(image, dpr);
+          sprites[shapeIndex]?.set('', sprite);
+        }
+        drawSprite(sprite, size);
       }
     } else {
       drawRect(size);

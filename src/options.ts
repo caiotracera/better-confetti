@@ -28,7 +28,7 @@ export interface ShapeParticle {
   readonly color: string;
   /** Base size in CSS pixels. */
   readonly size: number;
-  /** Position of the particle's shape in the `shapes` array. */
+  /** Position of the particle's shape in the `shapes` array, not counting invalid entries. */
   readonly shapeIndex: number;
   /** Age from 0 (just launched) to 1 (end of lifetime). */
   readonly progress: number;
@@ -222,6 +222,20 @@ function normalizeColors(colors: readonly string[] | undefined): readonly string
   return valid.length > 0 ? valid : DEFAULT_COLORS;
 }
 
+/** Checks the object tag because `instanceof` fails for elements from another frame. */
+function isImageSource(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return value.trim().length > 0;
+  }
+
+  const tag = Object.prototype.toString.call(value);
+  return (
+    tag === '[object HTMLImageElement]' ||
+    tag === '[object HTMLCanvasElement]' ||
+    tag === '[object ImageBitmap]'
+  );
+}
+
 function isConfettiShape(value: unknown): value is ConfettiShape {
   if (typeof value !== 'object' || value === null) {
     return value === 'rect' || value === 'circle' || value === 'strip' || value === 'star';
@@ -231,7 +245,7 @@ function isConfettiShape(value: unknown): value is ConfettiShape {
     return typeof value.text === 'string' && value.text.trim().length > 0;
   }
 
-  return 'image' in value && Boolean(value.image);
+  return 'image' in value && isImageSource(value.image);
 }
 
 function normalizeShapes(shapes: readonly ConfettiShape[] | undefined): readonly ConfettiShape[] {

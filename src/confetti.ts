@@ -8,7 +8,7 @@ import {
 import type { SimulationBounds } from '@/particle';
 import { clampDeltaTime } from '@/physics';
 import { ParticlePool } from '@/pool';
-import { createShapeRenderer, shapeSizeFactor } from '@/shapes';
+import { createShapeRenderer, shapeMarginFactor, shapeSizeFactor } from '@/shapes';
 
 const DEG_TO_RAD = Math.PI / 180;
 const MIN_SIZE = 7;
@@ -153,6 +153,7 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
 
   const pool = new ParticlePool();
   const drawParticle = createShapeRenderer(ctx, config.shapes, config.drawShape);
+  const marginFactors = config.shapes.map((shape) => shapeMarginFactor(ctx, shape));
   const bounds: SimulationBounds = { width: 0, height: 0 };
 
   let dpr = 1;
@@ -256,15 +257,17 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
       const color = colors[Math.floor(Math.random() * colors.length)] ?? colors[0] ?? '#ff595e';
       const shapeIndex = Math.floor(Math.random() * shapes.length);
       const size = randomRange(MIN_SIZE, MAX_SIZE) * shapeSizeFactor(shapes[shapeIndex]);
+      const margin = size * (marginFactors[shapeIndex] ?? 1);
 
       pool.spawn({
         x,
-        y: y ?? -size,
+        y: y ?? -margin,
         vx: Math.cos(launchAngle) * launchSpeed,
         vy: -Math.sin(launchAngle) * launchSpeed,
         rotation: randomRange(-halfRotation, halfRotation),
         rotationSpeed: randomRange(-maxSpin, maxSpin),
         size,
+        margin,
         color,
         shapeIndex,
         lifetime: randomRange(minLifetime, maxLifetime),
@@ -321,6 +324,25 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
     }
   };
 
+  const finishTick = (): void => {
+    // `drawShape` may have called a method that already scheduled the next frame
+    if (rafId !== null) {
+      return;
+    }
+
+    if (canRun()) {
+      rafId = window.requestAnimationFrame(tick);
+      return;
+    }
+
+    lastTimestamp = null;
+
+    if (!destroyed && cycleActive && !hasWork()) {
+      cycleActive = false;
+      config.onComplete?.();
+    }
+  };
+
   const tick = (timestamp: number): void => {
     rafId = null;
 
@@ -338,18 +360,11 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
     }
     lastTimestamp = timestamp;
 
-    render();
-
-    if (canRun()) {
-      rafId = window.requestAnimationFrame(tick);
-      return;
-    }
-
-    lastTimestamp = null;
-
-    if (!destroyed && cycleActive && !hasWork()) {
-      cycleActive = false;
-      config.onComplete?.();
+    try {
+      render();
+    } finally {
+      // A throwing `drawShape` must not freeze the animation or skip `onComplete`
+      finishTick();
     }
   };
 
@@ -399,8 +414,9 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
       return;
     }
 
-    syncSize();
+    // First, because `syncSize` can run a throwing `drawShape`
     watchDevicePixelRatio();
+    syncSize();
   };
 
   const watchDevicePixelRatio = (): void => {

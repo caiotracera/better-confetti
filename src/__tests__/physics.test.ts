@@ -21,6 +21,7 @@ function createInit(overrides: Partial<ParticleInit> = {}): ParticleInit {
     rotationSpeed: 4.5,
     size: 10,
     color: '#ff4d4f',
+    margin: 10,
     shapeIndex: 0,
     lifetime: 5,
     ...overrides,
@@ -204,16 +205,16 @@ describe('particle bounds helpers', () => {
   it('detects left, right, and bottom exits while keeping particles above the top edge alive', () => {
     const bounds: SimulationBounds = { width: 800, height: 600 };
 
-    expect(isParticleOutOfBounds({ x: 400, y: 300, size: 10 }, bounds)).toBe(false);
-    expect(isParticleOutOfBounds({ x: -10, y: 300, size: 10 }, bounds)).toBe(false);
-    expect(isParticleOutOfBounds({ x: -11, y: 300, size: 10 }, bounds)).toBe(true);
-    expect(isParticleOutOfBounds({ x: 810, y: 300, size: 10 }, bounds)).toBe(false);
-    expect(isParticleOutOfBounds({ x: 811, y: 300, size: 10 }, bounds)).toBe(true);
-    expect(isParticleOutOfBounds({ x: 400, y: 610, size: 10 }, bounds)).toBe(false);
-    expect(isParticleOutOfBounds({ x: 400, y: 611, size: 10 }, bounds)).toBe(true);
+    expect(isParticleOutOfBounds({ x: 400, y: 300, margin: 10 }, bounds)).toBe(false);
+    expect(isParticleOutOfBounds({ x: -10, y: 300, margin: 10 }, bounds)).toBe(false);
+    expect(isParticleOutOfBounds({ x: -11, y: 300, margin: 10 }, bounds)).toBe(true);
+    expect(isParticleOutOfBounds({ x: 810, y: 300, margin: 10 }, bounds)).toBe(false);
+    expect(isParticleOutOfBounds({ x: 811, y: 300, margin: 10 }, bounds)).toBe(true);
+    expect(isParticleOutOfBounds({ x: 400, y: 610, margin: 10 }, bounds)).toBe(false);
+    expect(isParticleOutOfBounds({ x: 400, y: 611, margin: 10 }, bounds)).toBe(true);
 
     // Above the top edge is never out of bounds
-    expect(isParticleOutOfBounds({ x: 400, y: -500, size: 10 }, bounds)).toBe(false);
+    expect(isParticleOutOfBounds({ x: 400, y: -500, margin: 10 }, bounds)).toBe(false);
     expect(
       isParticleAlive({ id: 1, age: 0.5, ...createInit({ x: 400, y: -500, lifetime: 3 }) }, bounds),
     ).toBe(true);
