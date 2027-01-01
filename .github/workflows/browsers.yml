@@ -35,7 +35,7 @@ jobs:
             command: '"C:/Program Files/Mozilla Firefox/firefox.exe" --headless {url}'
           - name: Safari on macOS
             os: macos-latest
-            command: open -a Safari {url}
+            command: caffeinate -du open -W -a Safari {url}
 
     steps:
       - uses: actions/checkout@v7
@@ -47,6 +47,11 @@ jobs:
       - run: npm run build
       - run: node browser-tests/run.mjs ${{ matrix.command }}
         shell: bash
+      - name: Capture the screen
+        if: failure() && runner.os == 'macOS'
+        run: |
+          mkdir -p browser-tests/output
+          screencapture -x browser-tests/output/screen.png
       - uses: actions/upload-artifact@v7
         if: always()
         with:

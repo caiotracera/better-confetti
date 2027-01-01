@@ -71,6 +71,33 @@ async function test(name, run) {
   document.querySelector('#results').append(item);
 }
 
+async function finish() {
+  const failed = results.filter((result) => !result.ok).length;
+  document.querySelector('#status').textContent = failed
+    ? `${failed} of ${results.length} failed`
+    : `All ${results.length} passed`;
+
+  const report = { userAgent: navigator.userAgent, dpr: devicePixelRatio, results, images };
+  // Nothing listens when the page is opened by hand
+  await fetch('/report', { method: 'POST', body: JSON.stringify(report) }).catch(() => {});
+}
+
+// A covered window or a sleeping screen stops every animation, so the rest would only time out
+await test('the browser animates this page', async () => {
+  const frames = (async () => {
+    for (let i = 0; i < 10; i++) {
+      await frame();
+    }
+    return true;
+  })();
+  const animates = await Promise.race([frames, sleep(5000)]);
+  assert(animates, `fewer than 10 frames in 5 s, page ${document.visibilityState}`);
+});
+if (!results[0].ok) {
+  await finish();
+  throw new Error('This page needs a visible window.');
+}
+
 const source = document.createElement('canvas');
 source.width = 64;
 source.height = 32;
@@ -226,11 +253,4 @@ await test('speed with 1000 text particles (not a pass or fail)', async ({ creat
   return `median frame ${times[30].toFixed(1)} ms, slowest ${times[59].toFixed(1)} ms`;
 });
 
-const failed = results.filter((result) => !result.ok).length;
-document.querySelector('#status').textContent = failed
-  ? `${failed} of ${results.length} failed`
-  : `All ${results.length} passed`;
-
-const report = { userAgent: navigator.userAgent, dpr: devicePixelRatio, results, images };
-// Nothing listens when the page is opened by hand
-await fetch('/report', { method: 'POST', body: JSON.stringify(report) }).catch(() => {});
+await finish();
