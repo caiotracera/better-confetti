@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 
 const TIMEOUT = 5 * 60_000;
+const RETRY_DELAY = 45_000;
 // Fixed so that `adb reverse` can map it
 const PORT = 4173;
 const url = `http://localhost:${PORT}/`;
@@ -30,7 +31,9 @@ async function finish(body) {
   return results.length > 0 && results.every((result) => result.ok) ? 0 : 1;
 }
 
+let started = false;
 const server = createServer(async (request, response) => {
+  console.log(`${request.method} ${request.url}`);
   if (request.method === 'POST') {
     // Any other page open on this machine could send a fake result
     if (request.url !== '/report' || request.headers.origin !== new URL(url).origin) {
@@ -49,16 +52,29 @@ const server = createServer(async (request, response) => {
   const path = request.url === '/' ? '/browser-tests/index.html' : request.url;
   const isPublic = /^\/(dist|browser-tests)\/[\w-]+(\.[\w-]+)+$/.test(path);
   const content = isPublic ? await readFile(new URL(`.${path}`, root)).catch(() => null) : null;
+  started ||= path === '/browser-tests/tests.js';
   response.writeHead(content === null ? 404 : 200, {
     'content-type': types[extname(path)] ?? 'application/octet-stream',
   });
   response.end(content ?? '');
 });
 
-let browser;
+const browsers = [];
 function exit(code) {
-  browser?.kill();
+  for (const browser of browsers) {
+    browser.kill();
+  }
   process.exit(code);
+}
+
+function open() {
+  const [file, ...args] = command.map((part) => part.replace('{url}', url));
+  const browser = spawn(file, args, { stdio: 'inherit' });
+  browsers.push(browser);
+  browser.on('error', (error) => {
+    console.error(error.message);
+    exit(1);
+  });
 }
 
 server.listen(PORT, '127.0.0.1', () => {
@@ -67,12 +83,14 @@ server.listen(PORT, '127.0.0.1', () => {
     return;
   }
 
-  const [file, ...args] = command.map((part) => part.replace('{url}', url));
-  browser = spawn(file, args, { stdio: 'inherit' });
-  browser.on('error', (error) => {
-    console.error(error.message);
-    exit(1);
-  });
+  open();
+  // A browser that is still starting can lose the URL or show a blank page
+  setInterval(() => {
+    if (!started) {
+      console.log('The page has not loaded, opening it again.');
+      open();
+    }
+  }, RETRY_DELAY);
   setTimeout(() => {
     console.error('The browser never reported back.');
     exit(1);

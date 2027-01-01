@@ -35,7 +35,7 @@ jobs:
             command: '"C:/Program Files/Mozilla Firefox/firefox.exe" --headless {url}'
           - name: Safari on macOS
             os: macos-latest
-            command: caffeinate -du open -W -a Safari {url}
+            command: open -a Safari {url}
 
     steps:
       - uses: actions/checkout@v7
@@ -111,7 +111,7 @@ jobs:
             adb reverse tcp:4173 tcp:4173
             adb shell "echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line"
             adb shell am set-debug-app --persistent com.android.chrome
-            node browser-tests/run.mjs adb shell am start -a android.intent.action.VIEW -d {url} com.android.chrome
+            node browser-tests/run.mjs adb shell am start -a android.intent.action.VIEW -d {url} com.android.chrome || (mkdir -p browser-tests/output; adb exec-out screencap -p > browser-tests/output/screen.png; exit 1)
       - uses: actions/upload-artifact@v7
         if: always()
         with:
