@@ -192,7 +192,7 @@ export function normalizeConfettiOptions(
       wind: finiteOrDefault(raw.wind, DEFAULT_WIND),
       drag: nonNegativeFiniteOrDefault(raw.drag, DEFAULT_DRAG),
     },
-    zIndex: Number.isInteger(raw.zIndex)
+    zIndex: Number.isSafeInteger(raw.zIndex)
       ? raw.zIndex
       : raw.container === undefined
         ? DEFAULT_Z_INDEX

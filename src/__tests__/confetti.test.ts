@@ -366,6 +366,7 @@ describe('createConfetti', () => {
     expect(zIndexOf({ container, zIndex: 5 })).toBe('5');
     expect(zIndexOf({ zIndex: Number.NaN })).toBe('9999');
     expect(zIndexOf({ zIndex: 1.5 })).toBe('9999');
+    expect(zIndexOf({ zIndex: 1e21 })).toBe('9999');
   });
 
   it('sets position: relative on static containers and restores inline position across multiple instances in any destroy order', () => {
