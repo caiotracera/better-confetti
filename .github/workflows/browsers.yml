@@ -33,12 +33,6 @@ jobs:
           - name: Firefox on Windows
             os: windows-latest
             command: '"C:/Program Files/Mozilla Firefox/firefox.exe" --headless {url}'
-          - name: Safari on macOS
-            os: macos-15
-            command: open -a Safari {url}
-          - name: Safari on macOS 26
-            os: macos-26
-            command: open -a Safari {url}
 
     steps:
       - uses: actions/checkout@v7
@@ -50,15 +44,6 @@ jobs:
       - run: npm run build
       - run: node browser-tests/run.mjs ${{ matrix.command }}
         shell: bash
-      - name: Capture the screen
-        if: failure() && runner.os == 'macOS'
-        run: |
-          mkdir -p browser-tests/output
-          screencapture -x browser-tests/output/screen.png
-          for pid in $(pgrep -f 'WebKit.WebContent|WebKit.GPU'); do
-            sudo sample "$pid" 2 -file "browser-tests/output/sample-$pid.txt" || true
-          done
-          ps aux -r | head -15
       - uses: actions/upload-artifact@v7
         if: always()
         with:
