@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createConfetti } from '@/index';
-import { useConfetti } from '@/react/index';
+import { Confetti, useConfetti } from '@/react/index';
 
 function Celebration() {
   useConfetti({ mode: 'rain' }).fire();
@@ -32,7 +32,8 @@ describe('SSR safety', () => {
     expect(onComplete).not.toHaveBeenCalled();
   });
 
-  it('renders a component that uses useConfetti on the server', () => {
+  it('renders useConfetti and Confetti on the server', () => {
     expect(renderToString(createElement(Celebration))).toBe('done');
+    expect(renderToString(createElement(Confetti))).toBe('');
   });
 });

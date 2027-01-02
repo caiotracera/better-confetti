@@ -46,10 +46,12 @@ function isSame(a: unknown, b: unknown): boolean {
  *
  * Changing the value of an option starts over with the new one. A render with equal options does
  * nothing, even if arrays and objects are new. `onComplete` and `drawShape` are the exception: the
- * latest function is always used, without starting over.
+ * latest function is always used, without starting over. If `onComplete` changes an option every
+ * time and `mode` isn't `'manual'`, the confetti never ends.
  *
  * The returned object is the same on every render. `fire()` works in the same handler that changes
- * an option, and in effects of this component and its children. After unmount, the methods do
+ * an option, unless React takes more than 200 ms to render it, and in effects of this component and
+ * its children. After unmount, the methods do
  * nothing.
  */
 export function useConfetti(options: UseConfettiOptions = {}): ConfettiHandle {
