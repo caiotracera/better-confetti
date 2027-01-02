@@ -55,6 +55,12 @@ describe('useConfetti', () => {
     expect(controllerOf(0).fire).toHaveBeenCalledExactlyOnceWith({ spread: 90 });
   });
 
+  it('waits for fire() when mode is undefined', () => {
+    renderHook(() => useConfetti({ mode: undefined }));
+
+    expect(optionsOf(0).mode).toBe('manual');
+  });
+
   it('forwards every method and does nothing after unmount', () => {
     const { result, unmount } = renderHook(() => useConfetti());
     const controller = controllerOf(0);

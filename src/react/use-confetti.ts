@@ -42,7 +42,7 @@ function isSame(a: unknown, b: unknown): boolean {
  * latest function is always used, without starting over.
  *
  * The returned object is the same on every render. Its methods do nothing before mount and after
- * unmount.
+ * unmount. Effects of child components run before this one mounts, so a `fire()` there is lost.
  */
 export function useConfetti(options: UseConfettiOptions = {}): ConfettiHandle {
   const controller = useRef<ConfettiController | null>(null);
@@ -64,8 +64,8 @@ export function useConfetti(options: UseConfettiOptions = {}): ConfettiHandle {
 
     const { container, drawShape, onComplete, ...rest } = options;
     const settings: ConfettiOptions = {
-      mode: 'manual',
       ...rest,
+      mode: rest.mode ?? 'manual',
       container: container && 'current' in container ? container.current : container,
     };
     const next = { ...settings, hasDrawShape: drawShape !== undefined };

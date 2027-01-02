@@ -55,7 +55,7 @@ The tests run in `happy-dom`, which has no layout or Canvas 2D. If you change wh
 - Keep one change per pull request, and update the README when the public API changes.
 - Say what you tested and what you couldn't test.
 
-If your change affects people who use the package, run `npx changeset` and commit the file it creates. While the version is 0.0.x, always pick `patch`. From 0.1.0 on, pick `patch` for fixes and `minor` for features or breaking changes. Describe the change for someone who uses the library. Changes to docs, tests or CI don't need one.
+If your change affects people who use the package, run `npx changeset` and commit the file it creates. Pick `patch` for fixes and `minor` for features. Before 1.0.0, breaking changes are `minor` too. Describe the change for someone who uses the library. Changes to docs, tests or CI don't need one.
 
 ## Releases
 
