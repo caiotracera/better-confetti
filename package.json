@@ -1,6 +1,6 @@
 {
   "name": "better-confetti",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "Zero-dependency canvas confetti for the browser, written in TypeScript",
   "type": "module",
   "license": "MIT",
