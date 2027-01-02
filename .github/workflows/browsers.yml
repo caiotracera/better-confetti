@@ -55,6 +55,10 @@ jobs:
         run: |
           mkdir -p browser-tests/output
           screencapture -x browser-tests/output/screen.png
+          for pid in $(pgrep -f 'WebKit.WebContent|WebKit.GPU'); do
+            sudo sample "$pid" 2 -file "browser-tests/output/sample-$pid.txt" || true
+          done
+          ps aux -r | head -15
       - uses: actions/upload-artifact@v7
         if: always()
         with:
