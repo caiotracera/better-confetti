@@ -110,7 +110,7 @@ The canvas is already centered on the particle and rotated, with `fillStyle` set
 
 ## React
 
-`better-confetti/react` works with React 16.14 and newer. In the Next.js App Router, you can use `<Confetti />` directly in a Server Component, as long as you don't pass it functions or a ref.
+`better-confetti/react` works with React 16.14 and newer. In the Next.js App Router, you can use `<Confetti />` directly in a Server Component, as long as you don't pass it functions or a ref. The examples below use hooks, so there they need `'use client'` at the top of the file.
 
 ### Show it when something happens
 
@@ -130,7 +130,7 @@ export function Checkout() {
 }
 ```
 
-`<Confetti />` takes the same options as `createConfetti`, and fires when it appears. Its `ref` has every controller method except `destroy()`, which runs on unmount.
+`<Confetti />` takes the same options as `createConfetti`, and its `container` also accepts a ref. Unless `mode` is `'manual'`, it starts when it appears. Its `ref` has every controller method except `destroy()`, which runs on unmount.
 
 ### Fire it yourself
 
