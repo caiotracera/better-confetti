@@ -174,7 +174,7 @@ Every option is optional. Apart from `container` and the color strings, an inval
 
 ## Browser support
 
-It needs Canvas 2D and `ResizeObserver`, and the build targets ES2022. So far it has only been tested in Chrome. Reports from Firefox, Safari and real phones are welcome.
+It needs Canvas 2D and `ResizeObserver`, and the build targets ES2022. It has been tested in Chrome, Edge, Firefox, Safari on an iPhone, and Chrome on an Android emulator. Reports from Safari on a Mac and real Android phones are welcome.
 
 A modal `<dialog>` always appears in front of viewport confetti, whatever its `zIndex`. To celebrate inside one, pass the dialog as `container`.
 
