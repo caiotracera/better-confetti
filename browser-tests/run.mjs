@@ -33,10 +33,10 @@ async function finish(body) {
 
 let started = false;
 const server = createServer(async (request, response) => {
-  console.log(`${request.method} ${request.url}`);
   if (request.method === 'POST') {
     // Any other page open on this machine could send a fake result
-    if (request.url !== '/report' || request.headers.origin !== new URL(url).origin) {
+    const isKnown = request.url === '/report' || request.url === '/progress';
+    if (!isKnown || request.headers.origin !== new URL(url).origin) {
       response.writeHead(403).end();
       return;
     }
@@ -45,9 +45,15 @@ const server = createServer(async (request, response) => {
       chunks.push(chunk);
     }
     response.end();
-    exit(await finish(Buffer.concat(chunks).toString()));
+    const body = Buffer.concat(chunks).toString();
+    if (request.url === '/report') {
+      exit(await finish(body));
+    }
+    console.log(`Running: ${body}`);
     return;
   }
+
+  console.log(`GET ${request.url}`);
 
   const path = request.url === '/' ? '/browser-tests/index.html' : request.url;
   const isPublic = /^\/(dist|browser-tests)\/[\w-]+(\.[\w-]+)+$/.test(path);

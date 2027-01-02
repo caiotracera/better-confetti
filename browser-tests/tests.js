@@ -1,5 +1,6 @@
 import { createConfetti } from '/dist/index.js';
 
+window.loaded = true;
 const TIMEOUT = 15_000;
 const results = [];
 const images = {};
@@ -41,7 +42,11 @@ function paintedPixels(canvas) {
   return painted;
 }
 
+/** Tells the server where a browser stopped, in case it never finishes. */
+const logProgress = (name) => fetch('/progress', { method: 'POST', body: name }).catch(() => {});
+
 async function test(name, run) {
+  await logProgress(name);
   const container = createContainer();
   const controllers = [];
   const create = (options) => {
@@ -98,6 +103,7 @@ if (!results[0].ok) {
   throw new Error('This page needs a visible window.');
 }
 
+await logProgress('preparing images');
 const source = document.createElement('canvas');
 source.width = 64;
 source.height = 32;
