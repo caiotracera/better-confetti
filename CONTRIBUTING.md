@@ -55,4 +55,10 @@ The tests run in `happy-dom`, which has no layout or Canvas 2D. If you change wh
 - Keep one change per pull request, and update the README when the public API changes.
 - Say what you tested and what you couldn't test.
 
+If your change affects people who use the package, run `npx changeset` and commit the file it creates. While the version is 0.0.x, always pick `patch`. From 0.1.0 on, pick `patch` for fixes and `minor` for features or breaking changes. Describe the change for someone who uses the library. Changes to docs, tests or CI don't need one.
+
+## Releases
+
+Nobody edits the version or `CHANGELOG.md` by hand. When changesets reach `main`, a workflow opens a pull request named `chore: release` with the new version and changelog. Merging it publishes to npm and creates the GitHub release. GitHub doesn't start CI on that pull request by itself, so click "Approve workflows to run" first.
+
 By contributing, you agree that your work is released under the [MIT license](./LICENSE).

@@ -21,4 +21,5 @@ Zero-dependency TypeScript confetti engine (`better-confetti`) with an optional 
 
 - Write all code, comments, docs, and commit messages in English.
 - Keep commits free of AI co-author trailers or generator footers.
+- Add a changeset (`npx changeset`) to every pull request that changes the published package, written for its users. `CONTRIBUTING.md` says when to pick `patch` or `minor`. Never edit the version by hand.
 - Run `npm run check` (`lint`, `typecheck`, `test`, `build`) before finishing changes.
