@@ -27,7 +27,7 @@ const CANNON_MIN_SPEED = 1200;
 /** Launch speed per pixel of canvas height, so the reach keeps up with tall screens. */
 const CANNON_SPEED_PER_HEIGHT = 2;
 /** Caps the speed on narrow canvases, where particles would leave through the other side. */
-const CANNON_SPEED_PER_WIDTH = 5;
+const CANNON_SPEED_PER_WIDTH = 4;
 const MIN_SPEED_FACTOR = 0.55;
 const SPEED_JITTER_RANGE = 0.6;
 
