@@ -104,7 +104,7 @@ export interface ConfettiOptions {
   /**
    * Called with no arguments once emission has finished and the last active particle disappears.
    * When reduced motion is active or a cycle has nothing to emit, called asynchronously
-   * right away. Never called by no-op controllers (SSR, missing 2D context, or invalid
+   * right away, and only once for several `fire()` calls in a row. Never called by no-op controllers (SSR, missing 2D context, or invalid
    * container). Non-function values are ignored.
    */
   onComplete?: () => void;

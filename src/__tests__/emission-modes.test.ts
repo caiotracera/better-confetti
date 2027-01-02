@@ -451,6 +451,26 @@ describe('emission modes and onComplete', () => {
     cannons.destroy();
   });
 
+  it('reaches about the same share of the height on tall canvases', () => {
+    const reach = (height: number): number => {
+      setCanvasSize(1920, height);
+      const confetti = spawnController({ mode: 'cannons', particleCount: 20, duration: 50 });
+      fakeCtx?.resetCalls();
+      for (let i = 0; i < 40; i++) {
+        stepFrame(50);
+      }
+      confetti.destroy();
+      const highest = Math.min(...(fakeCtx?.drawCalls.map((call) => call.y) ?? []));
+      return (height - highest) / height;
+    };
+
+    expect(reach(600)).toBeCloseTo(0.32, 1);
+    expect(reach(1080)).toBeGreaterThan(0.35);
+    expect(reach(1440)).toBeGreaterThan(0.35);
+    // Small canvases keep the minimum speed
+    expect(reach(300)).toBeGreaterThan(0.6);
+  });
+
   it('keeps a single rAF alive while emitting even with zero particles and stops once emission and particles finish', () => {
     const confetti = spawnController({
       mode: 'rain',
@@ -637,10 +657,13 @@ describe('emission modes and onComplete', () => {
     expect(onCannonsComplete).toHaveBeenCalledTimes(1);
     expect(onManualComplete).not.toHaveBeenCalled();
 
-    // Every fire() under reduced motion schedules onComplete asynchronously
+    // Several fire() calls in a row under reduced motion complete once, asynchronously
     manual.fire();
     manual.fire();
     expect(onManualComplete).not.toHaveBeenCalled();
+    await flushTasks();
+    expect(onManualComplete).toHaveBeenCalledTimes(1);
+    manual.fire();
     await flushTasks();
     expect(onManualComplete).toHaveBeenCalledTimes(2);
 

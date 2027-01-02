@@ -23,7 +23,9 @@ const RAIN_MAX_LIFETIME = 9;
 const CANNON_LEFT_ANGLE = 60;
 const CANNON_RIGHT_ANGLE = 120;
 const CANNON_SPREAD = 40;
-const CANNON_SPEED = 1200;
+const CANNON_MIN_SPEED = 1200;
+/** Launch speed per pixel of canvas height, so the reach keeps up with tall screens. */
+const CANNON_SPEED_PER_HEIGHT = 2;
 const MIN_SPEED_FACTOR = 0.55;
 const SPEED_JITTER_RANGE = 0.6;
 
@@ -193,7 +195,8 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
       return;
     }
 
-    const token = cycleToken;
+    // A new token replaces any pending call, so several `fire()` in a row complete once
+    const token = ++cycleToken;
     // A task, not a microtask: an `onComplete` that fires again must not starve the event loop
     setTimeout(() => {
       if (destroyed || token !== cycleToken) {
@@ -312,7 +315,7 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
           1,
           isLeft ? CANNON_LEFT_ANGLE : CANNON_RIGHT_ANGLE,
           CANNON_SPREAD,
-          CANNON_SPEED,
+          Math.max(CANNON_MIN_SPEED, bounds.height * CANNON_SPEED_PER_HEIGHT),
           MIN_LIFETIME,
           MAX_LIFETIME,
         );

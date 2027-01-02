@@ -31,7 +31,7 @@
 - **Sharp on HiDPI screens.** The canvas follows `devicePixelRatio`, browser zoom and container resizes.
 - **Accessible by default.** With `prefers-reduced-motion`, nothing is drawn and `onComplete` still runs.
 - **Idle when it should be.** The animation loop stops when the last particle is gone and pauses in hidden tabs.
-- **Safe on the server.** You can import and call it without a DOM.
+- **Works with Next.js and other SSR frameworks.** Importing it on the server doesn't crash, and the confetti only runs in the browser.
 
 ## Quick start
 
