@@ -145,6 +145,17 @@ describe('useConfetti', () => {
     },
   );
 
+  it('repeats a burst fired by onComplete', () => {
+    const onComplete = () => result.current.fire({ spread: 20 });
+    const { result, rerender } = renderConfetti({ colors: ['red'], onComplete });
+
+    result.current.fire({ spread: 10 });
+    optionsOf(0).onComplete?.();
+    rerender({ colors: ['blue'], onComplete });
+
+    expect(controllerOf(1).fire).toHaveBeenCalledExactlyOnceWith({ spread: 20 });
+  });
+
   it('repeats each burst as it was fired when the options object is reused', () => {
     const { result, rerender } = renderConfetti({ colors: ['red'] });
     const burst = { particleCount: 10 };
