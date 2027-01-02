@@ -1,3 +1,5 @@
+import { version } from '../package.json';
+
 export { createConfetti } from '@/confetti';
 export type {
   ConfettiController,
@@ -10,4 +12,4 @@ export type {
   ShapeParticle,
 } from '@/options';
 
-export const VERSION = '0.0.1';
+export const VERSION: string = version;
