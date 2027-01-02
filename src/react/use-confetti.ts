@@ -56,16 +56,19 @@ export function useConfetti(options: UseConfettiOptions = {}): ConfettiHandle {
   const controller = useRef<ConfettiController | null>(null);
   const latest = useRef(options);
   const applied = useRef<unknown>(null);
-  const recentBursts = useRef<{ time: number; fireOptions: FireOptions | undefined }[]>([]);
+  const recentBursts = useRef<{ time: number; fireOptions: FireOptions }[]>([]);
 
   const [handle] = useState<ConfettiHandle>(() => ({
     fire: (fireOptions) => {
       controller.current?.fire(fireOptions);
       const time = Date.now();
       recentBursts.current = recentBursts.current.filter((burst) => time - burst.time < REPLAY_MS);
-      recentBursts.current.push({ time, fireOptions });
+      recentBursts.current.push({ time, fireOptions: { ...fireOptions } });
     },
-    pause: () => controller.current?.pause(),
+    pause: () => {
+      recentBursts.current = [];
+      controller.current?.pause();
+    },
     resume: () => controller.current?.resume(),
     clear: () => {
       recentBursts.current = [];
@@ -99,7 +102,12 @@ export function useConfetti(options: UseConfettiOptions = {}): ConfettiHandle {
     controller.current = createConfetti({
       ...settings,
       drawShape: drawShape && ((ctx, particle) => latest.current.drawShape?.(ctx, particle)),
-      onComplete: () => latest.current.onComplete?.(),
+      onComplete: () => {
+        // With reduced motion this runs right after `fire()`. If it changes an option, firing again
+        // would call it forever
+        recentBursts.current = [];
+        latest.current.onComplete?.();
+      },
     });
     for (const { time, fireOptions } of recentBursts.current) {
       if (Date.now() - time < REPLAY_MS) {

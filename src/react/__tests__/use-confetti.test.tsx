@@ -118,7 +118,7 @@ describe('useConfetti', () => {
     expect(controllerOf(1).fire).toHaveBeenCalledExactlyOnceWith({ spread: 90 });
   });
 
-  it('does not repeat an old or cleared burst', () => {
+  it('does not repeat an old burst', () => {
     const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
     const { result, rerender } = renderConfetti({ colors: ['red'] });
 
@@ -126,16 +126,38 @@ describe('useConfetti', () => {
     now.mockReturnValue(1200);
     rerender({ colors: ['blue'] });
     expect(controllerOf(1).fire).not.toHaveBeenCalled();
+  });
 
-    result.current.fire();
-    result.current.clear();
-    rerender({ colors: ['green'] });
-    expect(controllerOf(2).fire).not.toHaveBeenCalled();
+  it.each(['clear', 'reset', 'pause', 'onComplete'] as const)(
+    'does not repeat a burst after %s',
+    (ending) => {
+      const { result, rerender } = renderConfetti({ colors: ['red'] });
 
-    result.current.fire();
-    result.current.reset();
-    rerender({ colors: ['red'] });
-    expect(controllerOf(3).fire).not.toHaveBeenCalled();
+      result.current.fire();
+      if (ending === 'onComplete') {
+        optionsOf(0).onComplete?.();
+      } else {
+        result.current[ending]();
+      }
+      rerender({ colors: ['blue'] });
+
+      expect(controllerOf(1).fire).not.toHaveBeenCalled();
+    },
+  );
+
+  it('repeats each burst as it was fired when the options object is reused', () => {
+    const { result, rerender } = renderConfetti({ colors: ['red'] });
+    const burst = { particleCount: 10 };
+
+    result.current.fire(burst);
+    burst.particleCount = 99;
+    result.current.fire(burst);
+    rerender({ colors: ['blue'] });
+
+    expect(controllerOf(1).fire.mock.calls).toEqual([
+      [{ particleCount: 10 }],
+      [{ particleCount: 99 }],
+    ]);
   });
 
   it('leaves one controller alive in StrictMode', () => {
