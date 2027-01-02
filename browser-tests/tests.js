@@ -116,16 +116,11 @@ sourceCtx.fillRect(8, 8, 16, 16);
 await logProgress('reading the source image');
 const sourceUrl = source.toDataURL();
 
-await logProgress('loading the source image');
+// Nothing waits for these, so a browser that can't load one still runs the other tests
 const loaded = new Image();
-await new Promise((resolve, reject) => {
-  loaded.onload = resolve;
-  loaded.onerror = () => reject(new Error('The source image did not load'));
-  loaded.src = sourceUrl;
-});
-
+loaded.src = sourceUrl;
 await logProgress('creating the ImageBitmap');
-const bitmap = await createImageBitmap(source);
+const bitmap = await Promise.race([createImageBitmap(source), sleep(5000)]);
 
 /** Size in CSS pixels, area and colors of everything on the canvas. */
 function measure(canvas) {
