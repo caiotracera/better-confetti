@@ -7,7 +7,8 @@ import { createServer } from 'node:http';
 import { extname } from 'node:path';
 
 const TIMEOUT = 5 * 60_000;
-const RETRY_DELAY = 45_000;
+/** Longer than any single test can take. */
+const STALL_DELAY = 60_000;
 // Fixed so that `adb reverse` can map it
 const PORT = 4173;
 const url = `http://localhost:${PORT}/`;
@@ -31,8 +32,9 @@ async function finish(body) {
   return results.length > 0 && results.every((result) => result.ok) ? 0 : 1;
 }
 
-let started = false;
+let lastRequest = Date.now();
 const server = createServer(async (request, response) => {
+  lastRequest = Date.now();
   if (request.method === 'POST') {
     // Any other page open on this machine could send a fake result
     const isKnown = request.url === '/report' || request.url === '/progress';
@@ -58,7 +60,6 @@ const server = createServer(async (request, response) => {
   const path = request.url === '/' ? '/browser-tests/index.html' : request.url;
   const isPublic = /^\/(dist|browser-tests)\/[\w-]+(\.[\w-]+)+$/.test(path);
   const content = isPublic ? await readFile(new URL(`.${path}`, root)).catch(() => null) : null;
-  started ||= path === '/browser-tests/tests.js';
   response.writeHead(content === null ? 404 : 200, {
     'content-type': types[extname(path)] ?? 'application/octet-stream',
   });
@@ -90,13 +91,14 @@ server.listen(PORT, '127.0.0.1', () => {
   }
 
   open();
-  // A browser that is still starting can lose the URL or show a blank page
+  // A browser that is still starting can lose the URL, and the Android one sometimes closes
   setInterval(() => {
-    if (!started) {
-      console.log('The page has not loaded, opening it again.');
+    if (Date.now() - lastRequest > STALL_DELAY) {
+      console.log('The page stopped responding, opening it again.');
+      lastRequest = Date.now();
       open();
     }
-  }, RETRY_DELAY);
+  }, 1000);
   setTimeout(() => {
     console.error('The browser never reported back.');
     exit(1);

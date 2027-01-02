@@ -103,7 +103,7 @@ jobs:
             adb reverse tcp:4173 tcp:4173
             adb shell "echo 'chrome --disable-fre --no-first-run --no-default-browser-check' > /data/local/tmp/chrome-command-line"
             adb shell am set-debug-app --persistent com.android.chrome
-            node browser-tests/run.mjs adb shell am start -a android.intent.action.VIEW -d {url} com.android.chrome || (mkdir -p browser-tests/output; adb exec-out screencap -p > browser-tests/output/screen.png; exit 1)
+            node browser-tests/run.mjs adb shell am start -a android.intent.action.VIEW -d {url} com.android.chrome; code=$?; mkdir -p browser-tests/output; adb exec-out screencap -p > browser-tests/output/screen.png; adb logcat -d -b crash,events,main > browser-tests/output/logcat.txt; exit $code
       - uses: actions/upload-artifact@v7
         if: always()
         with:
