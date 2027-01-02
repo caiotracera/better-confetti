@@ -1,5 +1,12 @@
 # better-confetti
 
+## 0.1.0
+
+### Minor Changes
+
+- f70d870: Add the `<Confetti />` component to `better-confetti/react`. It fires when it mounts, and its `ref` has `fire`, `pause`, `resume`, `clear` and `reset`.
+- ce4d714: Add `better-confetti/react` with the `useConfetti` hook. It works with React 16.14 and newer.
+
 ## 0.0.2
 
 ### Patch Changes
