@@ -33,6 +33,7 @@ async function finish(body) {
 }
 
 let lastRequest = Date.now();
+let lastProgress = 'nothing';
 const server = createServer(async (request, response) => {
   lastRequest = Date.now();
   if (request.method === 'POST') {
@@ -51,6 +52,7 @@ const server = createServer(async (request, response) => {
     if (request.url === '/report') {
       exit(await finish(body));
     }
+    lastProgress = body;
     console.log(`Running: ${body}`);
     return;
   }
@@ -94,7 +96,8 @@ server.listen(PORT, '127.0.0.1', () => {
   // A browser that is still starting can lose the URL, and the Android one sometimes closes
   setInterval(() => {
     if (Date.now() - lastRequest > STALL_DELAY) {
-      console.log('The page stopped responding, opening it again.');
+      // GitHub shows this on the run page, even when the second try passes
+      console.log(`::warning::The page stopped after "${lastProgress}", opening it again.`);
       lastRequest = Date.now();
       open();
     }
