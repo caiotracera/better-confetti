@@ -48,7 +48,7 @@ jobs:
         with:
           node-version: 26
           package-manager-cache: false
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - uses: changesets/action/version@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           script: npm run version-packages
@@ -95,7 +95,7 @@ jobs:
         with:
           node-version: 26
           package-manager-cache: false
-      - run: npm ci
+      - run: npm ci --ignore-scripts
       - uses: changesets/action/publish@8e7ff653316c02f4d48119ea3c54515d9625d65a # v2.2.0
         with:
           pack-dir-artifact-id: ${{ needs.pack.outputs.pack-dir-artifact-id }}
