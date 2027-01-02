@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  Canvas confetti for the browser. No dependencies, and the same speed on every screen.
+  Canvas confetti for the browser and React. No dependencies, and the same speed on every screen.
 </p>
 
 <p align="center">
@@ -108,25 +108,69 @@ createConfetti({
 
 The canvas is already centered on the particle and rotated, with `fillStyle` set to its color. You also get `id`, `color` and `shapeIndex`, which stay the same for the particle's whole life.
 
-### React
+## React
 
-A `<Confetti />` component is planned. Until then, use an effect:
+`better-confetti/react` works with React 16.14 and newer. In the Next.js App Router, you can use `<Confetti />` directly in a Server Component, as long as you don't pass it functions or a ref. The examples below use hooks, so there they need `'use client'` at the top of the file.
+
+### Show it when something happens
 
 ```tsx
-import { createConfetti } from 'better-confetti';
-import { useEffect, useRef } from 'react';
+import { Confetti } from 'better-confetti/react';
+import { useState } from 'react';
 
-export function Celebration() {
-  const ref = useRef<HTMLDivElement>(null);
+export function Checkout() {
+  const [paid, setPaid] = useState(false);
 
-  useEffect(() => {
-    const confetti = createConfetti({ container: ref.current, mode: 'cannons' });
-    return () => confetti.destroy();
-  }, []);
-
-  return <div ref={ref} style={{ height: 400 }} />;
+  return (
+    <>
+      <button onClick={() => setPaid(true)}>Pay</button>
+      {paid && <Confetti mode="cannons" onComplete={() => setPaid(false)} />}
+    </>
+  );
 }
 ```
+
+`<Confetti />` takes the same options as `createConfetti`, and its `container` also accepts a ref. Unless `mode` is `'manual'`, it starts when it appears. Its `ref` has every controller method except `destroy()`, which runs on unmount.
+
+### Fire it yourself
+
+```tsx
+import { useConfetti } from 'better-confetti/react';
+
+export function LikeButton() {
+  const confetti = useConfetti({ shapes: [{ text: '❤️' }], rotationRange: 60 });
+
+  return <button onClick={() => confetti.fire()}>Like</button>;
+}
+```
+
+`useConfetti` also takes the same options, but `mode` defaults to `'manual'`, so nothing appears until `fire()`. The confetti goes away with the component that calls the hook. To celebrate while a dialog closes, call it in the parent.
+
+### Draw inside an element
+
+```tsx
+import { Confetti } from 'better-confetti/react';
+import { useRef } from 'react';
+
+export function Card() {
+  const card = useRef<HTMLDivElement>(null);
+
+  return (
+    <div ref={card} style={{ height: 400 }}>
+      <Confetti container={card} />
+      You did it!
+    </div>
+  );
+}
+```
+
+Particles are cut off at the edges of the element, so give it some height.
+
+### When options change
+
+Changing the value of an option removes the current confetti and starts over. Rendering again with equal values does nothing, so you can write arrays and objects inline. `onComplete` and `drawShape` can change at any time without starting over.
+
+If `onComplete` changes an option every time, confetti that starts by itself never ends.
 
 ## API
 
@@ -183,7 +227,7 @@ A modal `<dialog>` always appears in front of viewport confetti, whatever its `z
 - [x] Physics, particle pool and canvas lifecycle
 - [x] `burst`, `manual`, `rain` and `cannons` modes
 - [x] Circles, strips, stars, emoji, images and custom shapes
-- [ ] React component and hook
+- [x] React component and hook
 - [ ] Playground
 - [x] First npm release
 - [ ] Rendering in a Web Worker
