@@ -1,3 +1,3 @@
-import { VERSION } from '@/index';
+'use client';
 
-export const REACT_WRAPPER_VERSION = VERSION;
+export { type ConfettiHandle, type UseConfettiOptions, useConfetti } from '@/react/use-confetti';

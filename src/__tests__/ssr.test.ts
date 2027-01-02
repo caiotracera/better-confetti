@@ -1,6 +1,14 @@
 // @vitest-environment node
+import { createElement } from 'react';
+import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { createConfetti } from '@/index';
+import { useConfetti } from '@/react/index';
+
+function Celebration() {
+  useConfetti({ mode: 'rain' }).fire();
+  return 'done';
+}
 
 describe('SSR safety', () => {
   it('imports and runs createConfetti without window or document as a no-op controller without calling onComplete', async () => {
@@ -22,5 +30,9 @@ describe('SSR safety', () => {
 
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(onComplete).not.toHaveBeenCalled();
+  });
+
+  it('renders a component that uses useConfetti on the server', () => {
+    expect(renderToString(createElement(Celebration))).toBe('done');
   });
 });
