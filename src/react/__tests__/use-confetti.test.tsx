@@ -3,7 +3,7 @@ import { StrictMode, useEffect, useRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createConfetti } from '@/confetti';
 import type { ConfettiOptions, ShapeParticle } from '@/options';
-import { type UseConfettiOptions, useConfetti } from '@/react/index';
+import { type ConfettiHandle, type UseConfettiOptions, useConfetti } from '@/react/index';
 
 vi.mock('@/confetti', () => ({
   createConfetti: vi.fn(() => ({
@@ -33,6 +33,15 @@ function renderConfetti(initialProps: UseConfettiOptions) {
   return renderHook((props: UseConfettiOptions) => useConfetti(props), { initialProps });
 }
 
+function Parent() {
+  return <Child confetti={useConfetti()} />;
+}
+
+function Child({ confetti }: { confetti: ConfettiHandle }) {
+  useEffect(() => confetti.fire({ spread: 10 }), [confetti]);
+  return null;
+}
+
 function Card({ id }: { id: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useConfetti({ container: ref });
@@ -41,6 +50,7 @@ function Card({ id }: { id: string }) {
 
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   create.mockClear();
 });
 
@@ -79,13 +89,53 @@ describe('useConfetti', () => {
     }
   });
 
-  it('can fire from an effect of the same component', () => {
-    renderHook(() => {
-      const confetti = useConfetti();
-      useEffect(() => confetti.fire(), [confetti]);
-    });
+  it.each([false, true])('fires once from an effect after it (StrictMode: %s)', (strict) => {
+    renderHook(
+      () => {
+        const confetti = useConfetti();
+        useEffect(() => confetti.fire(), [confetti]);
+      },
+      strict ? { wrapper: StrictMode } : {},
+    );
 
-    expect(controllerOf(0).fire).toHaveBeenCalledTimes(1);
+    expect(controllerOf(create.mock.calls.length - 1).fire).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([false, true])('fires once from the effect of a child (StrictMode: %s)', (strict) => {
+    const parent = <Parent />;
+    render(strict ? <StrictMode>{parent}</StrictMode> : parent);
+
+    const last = create.mock.calls.length - 1;
+    expect(controllerOf(last).fire).toHaveBeenCalledExactlyOnceWith({ spread: 10 });
+  });
+
+  it('fires again with the new options when one changes right after the burst', () => {
+    const { result, rerender } = renderConfetti({ colors: ['red'] });
+
+    result.current.fire({ spread: 90 });
+    rerender({ colors: ['blue'] });
+
+    expect(controllerOf(1).fire).toHaveBeenCalledExactlyOnceWith({ spread: 90 });
+  });
+
+  it('does not repeat an old or cleared burst', () => {
+    const now = vi.spyOn(Date, 'now').mockReturnValue(1000);
+    const { result, rerender } = renderConfetti({ colors: ['red'] });
+
+    result.current.fire();
+    now.mockReturnValue(1200);
+    rerender({ colors: ['blue'] });
+    expect(controllerOf(1).fire).not.toHaveBeenCalled();
+
+    result.current.fire();
+    result.current.clear();
+    rerender({ colors: ['green'] });
+    expect(controllerOf(2).fire).not.toHaveBeenCalled();
+
+    result.current.fire();
+    result.current.reset();
+    rerender({ colors: ['red'] });
+    expect(controllerOf(3).fire).not.toHaveBeenCalled();
   });
 
   it('leaves one controller alive in StrictMode', () => {

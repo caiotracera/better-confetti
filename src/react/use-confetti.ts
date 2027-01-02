@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createConfetti } from '@/confetti';
-import type { ConfettiController, ConfettiOptions } from '@/options';
+import type { ConfettiController, ConfettiOptions, FireOptions } from '@/options';
 
 /** Every controller method except `destroy()`, which the hook calls on unmount. */
 export type ConfettiHandle = Omit<ConfettiController, 'destroy'>;
@@ -8,10 +8,17 @@ export type ConfettiHandle = Omit<ConfettiController, 'destroy'>;
 export interface UseConfettiOptions extends Omit<ConfettiOptions, 'container'> {
   /**
    * Element to draw in, or a ref to it. Nothing is drawn while it is `null`. Defaults to the
-   * viewport.
+   * viewport. A ref is read when the component that calls the hook renders, so an element that
+   * appears later in a child is only found on the next render.
    */
   container?: HTMLElement | null | { readonly current: HTMLElement | null };
 }
+
+/**
+ * A burst this recent is fired again when an option changes. React can apply a change made in the
+ * same handler a few frames after `fire()`, and the old controller takes the burst with it.
+ */
+const REPLAY_MS = 200;
 
 function isPlain(value: unknown): value is Record<string, unknown> {
   return (
@@ -41,20 +48,33 @@ function isSame(a: unknown, b: unknown): boolean {
  * nothing, even if arrays and objects are new. `onComplete` and `drawShape` are the exception: the
  * latest function is always used, without starting over.
  *
- * The returned object is the same on every render. Its methods do nothing before mount and after
- * unmount. Effects of child components run before this one mounts, so a `fire()` there is lost.
+ * The returned object is the same on every render. `fire()` works in the same handler that changes
+ * an option, and in effects of this component and its children. After unmount, the methods do
+ * nothing.
  */
 export function useConfetti(options: UseConfettiOptions = {}): ConfettiHandle {
   const controller = useRef<ConfettiController | null>(null);
   const latest = useRef(options);
   const applied = useRef<unknown>(null);
+  const recentBursts = useRef<{ time: number; fireOptions: FireOptions | undefined }[]>([]);
 
   const [handle] = useState<ConfettiHandle>(() => ({
-    fire: (fireOptions) => controller.current?.fire(fireOptions),
+    fire: (fireOptions) => {
+      controller.current?.fire(fireOptions);
+      const time = Date.now();
+      recentBursts.current = recentBursts.current.filter((burst) => time - burst.time < REPLAY_MS);
+      recentBursts.current.push({ time, fireOptions });
+    },
     pause: () => controller.current?.pause(),
     resume: () => controller.current?.resume(),
-    clear: () => controller.current?.clear(),
-    reset: () => controller.current?.reset(),
+    clear: () => {
+      recentBursts.current = [];
+      controller.current?.clear();
+    },
+    reset: () => {
+      recentBursts.current = [];
+      controller.current?.reset();
+    },
   }));
 
   // Runs after every render, because a ref in `container` can point to another element without any
@@ -81,12 +101,18 @@ export function useConfetti(options: UseConfettiOptions = {}): ConfettiHandle {
       drawShape: drawShape && ((ctx, particle) => latest.current.drawShape?.(ctx, particle)),
       onComplete: () => latest.current.onComplete?.(),
     });
+    for (const { time, fireOptions } of recentBursts.current) {
+      if (Date.now() - time < REPLAY_MS) {
+        controller.current.fire(fireOptions);
+      }
+    }
   });
 
   useEffect(
     () => () => {
       controller.current?.destroy();
       controller.current = null;
+      recentBursts.current = [];
     },
     [],
   );
