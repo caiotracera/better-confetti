@@ -120,7 +120,7 @@ const sourceUrl = source.toDataURL();
 const loaded = new Image();
 loaded.src = sourceUrl;
 await logProgress('creating the ImageBitmap');
-const bitmap = await Promise.race([createImageBitmap(source), sleep(5000)]);
+const bitmap = await Promise.race([createImageBitmap(source).catch(() => {}), sleep(5000)]);
 
 /** Size in CSS pixels, area and colors of everything on the canvas. */
 function measure(canvas) {
