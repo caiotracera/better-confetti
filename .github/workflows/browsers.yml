@@ -33,9 +33,11 @@ jobs:
           - name: Firefox on Windows
             os: windows-latest
             command: '"C:/Program Files/Mozilla Firefox/firefox.exe" --headless {url}'
-          # On the macOS 26 runner, Safari hangs on any canvas before the tests start
           - name: Safari on macOS
             os: macos-15
+            command: open -a Safari {url}
+          - name: Safari on macOS 26
+            os: macos-26
             command: open -a Safari {url}
 
     steps:

@@ -103,7 +103,7 @@ if (!results[0].ok) {
   throw new Error('This page needs a visible window.');
 }
 
-await logProgress('preparing images');
+await logProgress('drawing the source image');
 const source = document.createElement('canvas');
 source.width = 64;
 source.height = 32;
@@ -113,9 +113,19 @@ sourceCtx.fillRect(0, 0, 64, 32);
 sourceCtx.fillStyle = '#ffffff';
 sourceCtx.fillRect(8, 8, 16, 16);
 
+await logProgress('reading the source image');
+const sourceUrl = source.toDataURL();
+
+await logProgress('loading the source image');
 const loaded = new Image();
-loaded.src = source.toDataURL();
-await loaded.decode();
+await new Promise((resolve, reject) => {
+  loaded.onload = resolve;
+  loaded.onerror = () => reject(new Error('The source image did not load'));
+  loaded.src = sourceUrl;
+});
+
+await logProgress('creating the ImageBitmap');
+const bitmap = await createImageBitmap(source);
 
 /** Size in CSS pixels, area and colors of everything on the canvas. */
 function measure(canvas) {
@@ -193,10 +203,10 @@ const shapes = {
   star: ['star', { width: SIZE * 1.14, height: SIZE * 1.085, area: SIZE ** 2 * 0.476, red: true }],
   text: [{ text: 'WOW' }],
   emoji: [{ text: '🎉' }],
-  'image URL': [{ image: source.toDataURL() }, image],
+  'image URL': [{ image: sourceUrl }, image],
   'image element': [{ image: loaded }, image],
   'canvas element': [{ image: source }, image],
-  ImageBitmap: [{ image: await createImageBitmap(source) }, image],
+  ImageBitmap: [{ image: bitmap }, image],
   'broken image': [{ image: 'data:image/png;base64,AAAA' }, rect],
 };
 
