@@ -32,7 +32,6 @@ npm run check
 | `src/pool.ts`, `src/particle.ts` | Particle storage and lifetime.                                    |
 | `src/react/`                     | React entry point, a placeholder that isn't published yet.        |
 | `src/__tests__/`                 | Tests.                                                            |
-| `browser-tests/`                 | Tests that run in real browsers.                                  |
 
 ## Rules for the engine
 
@@ -48,15 +47,6 @@ npm run check
 Add a test for each behavior you change, and check that it fails when you break the code on purpose. Control `Math.random` when the result depends on it, so the test can't pass by luck.
 
 The tests run in `happy-dom`, which has no layout or Canvas 2D. If you change what appears on screen, also try it in a real browser and attach a screenshot or recording to the pull request.
-
-`browser-tests/` covers that part. It opens the built package in a page that tests itself and reports back, so it works in any browser that can open a URL. CI runs it in Chrome, Firefox, Edge, an iPhone simulator and an Android emulator. Safari on macOS isn't covered, because the page stalls on GitHub's Mac runners before the tests start. Open it by hand on a Mac when a change could affect Safari. To run it yourself:
-
-```sh
-npm run build
-node browser-tests/run.mjs firefox --headless {url}
-```
-
-Leave out the browser command to get a URL that you can open by hand.
 
 ## Commits and pull requests
 
