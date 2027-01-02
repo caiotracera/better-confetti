@@ -1,7 +1,7 @@
 {
   "name": "better-confetti",
   "version": "0.0.2",
-  "description": "Zero-dependency canvas confetti for the browser, written in TypeScript",
+  "description": "Zero-dependency canvas confetti for the browser and React, written in TypeScript",
   "type": "module",
   "license": "MIT",
   "author": "Caio Tracera",
@@ -16,6 +16,7 @@
   "keywords": [
     "confetti",
     "canvas",
+    "react",
     "typescript",
     "particles",
     "animation"
