@@ -30,7 +30,7 @@ npm run check
 | `src/options.ts`                 | Public types, defaults and input validation.                      |
 | `src/physics.ts`                 | Motion for one time step.                                         |
 | `src/pool.ts`, `src/particle.ts` | Particle storage and lifetime.                                    |
-| `src/react/`                     | React entry point, a placeholder that isn't published yet.        |
+| `src/react/`                     | React entry point, published as `better-confetti/react`.          |
 | `src/__tests__/`                 | Tests.                                                            |
 
 ## Rules for the engine
@@ -55,7 +55,7 @@ The tests run in `happy-dom`, which has no layout or Canvas 2D. If you change wh
 - Keep one change per pull request, and update the README when the public API changes.
 - Say what you tested and what you couldn't test.
 
-If your change affects people who use the package, run `npx changeset` and commit the file it creates. While the version is 0.0.x, always pick `patch`. From 0.1.0 on, pick `patch` for fixes and `minor` for features or breaking changes. Describe the change for someone who uses the library. Changes to docs, tests or CI don't need one.
+If your change affects people who use the package, run `npx changeset` and commit the file it creates. Pick `patch` for fixes and `minor` for features. Before 1.0.0, breaking changes are `minor` too. Describe the change for someone who uses the library. Changes to docs, tests or CI don't need one.
 
 ## Releases
 
