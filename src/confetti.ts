@@ -26,6 +26,8 @@ const CANNON_SPREAD = 40;
 const CANNON_MIN_SPEED = 1200;
 /** Launch speed per pixel of canvas height, so the reach keeps up with tall screens. */
 const CANNON_SPEED_PER_HEIGHT = 2;
+/** Caps the speed on narrow canvases, where particles would leave through the other side. */
+const CANNON_SPEED_PER_WIDTH = 5;
 const MIN_SPEED_FACTOR = 0.55;
 const SPEED_JITTER_RANGE = 0.6;
 
@@ -306,6 +308,10 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
         );
       }
     } else if (config.mode === 'cannons') {
+      const speed = Math.max(
+        CANNON_MIN_SPEED,
+        Math.min(bounds.height * CANNON_SPEED_PER_HEIGHT, bounds.width * CANNON_SPEED_PER_WIDTH),
+      );
       for (let i = 0; i < count; i++) {
         const isLeft = cannonSide === 0;
         cannonSide = isLeft ? 1 : 0;
@@ -315,7 +321,7 @@ export function createConfetti(options?: ConfettiOptions | null): ConfettiContro
           1,
           isLeft ? CANNON_LEFT_ANGLE : CANNON_RIGHT_ANGLE,
           CANNON_SPREAD,
-          Math.max(CANNON_MIN_SPEED, bounds.height * CANNON_SPEED_PER_HEIGHT),
+          speed,
           MIN_LIFETIME,
           MAX_LIFETIME,
         );

@@ -452,8 +452,8 @@ describe('emission modes and onComplete', () => {
   });
 
   it('reaches about the same share of the height on tall canvases', () => {
-    const reach = (height: number): number => {
-      setCanvasSize(1920, height);
+    const reach = (height: number, width = 1920): number => {
+      setCanvasSize(width, height);
       const confetti = spawnController({ mode: 'cannons', particleCount: 20, duration: 50 });
       fakeCtx?.resetCalls();
       for (let i = 0; i < 40; i++) {
@@ -469,6 +469,8 @@ describe('emission modes and onComplete', () => {
     expect(reach(1440)).toBeGreaterThan(0.35);
     // Small canvases keep the minimum speed
     expect(reach(300)).toBeGreaterThan(0.6);
+    // Narrow ones limit it, so particles don't fly out through the other side
+    expect(reach(1500, 300)).toBeLessThan(0.25);
   });
 
   it('keeps a single rAF alive while emitting even with zero particles and stops once emission and particles finish', () => {
